@@ -1,0 +1,67 @@
+{
+  "runId": "run-1796831421503-lvw",
+  "workflowId": "tpl-shorts-factory",
+  "workflowName": "Usine à Shorts 100 % Autonome",
+  "generatedAt": "2026-12-09T15:50:42.681Z",
+  "brief": {
+    "topic": "Café Artisanal Torréfié",
+    "brandName": "",
+    "heroPrice": "",
+    "heroOfferLabel": "",
+    "cityOrZone": "",
+    "contactValue": ""
+  },
+  "format": "9:16",
+  "winningScript": {
+    "id": "script-1",
+    "angle": "Douleur / Réveil",
+    "hookTitle": "Votre café du matin vous déçoit-il ?",
+    "hookSubtitle": "Arrêtez de boire du café industriel sans âme.",
+    "showcaseHeading": "L'Art de la Torréfaction",
+    "showcaseSubheading": "Grains frais, torréfiés à la main en petits lots.",
+    "benefitsHeading": "Pourquoi choisir Ma Marque ?",
+    "benefits": [
+      "Arômes riches et intenses dès la première gorgée",
+      "Torréfaction lente pour zéro amertume",
+      "100% grains d'origine éthique et traçable",
+      "Expédié le jour même pour une fraîcheur maximale"
+    ],
+    "offerBadge": "Offre Spéciale Limitée",
+    "ctaHeading": "Je découvre le vrai café",
+    "ctaSubheading": "Livraison rapide et satisfaction garantie.",
+    "tagline": "Ma Marque — Le goût de l'authenticité.",
+    "voiceover": "Vous en avez assez de ce café amer qui vous laisse sur votre faim chaque matin ? Découvrez Ma Marque. Nos grains sont torréfiés lentement de manière artisanale pour libérer des arômes riches, sans aucune amertume. Profitez de notre offre spéciale dès aujourd'hui et transformez votre routine matinale. Cliquez ci-dessous pour commander !"
+  },
+  "scriptsFileUrl": "/studio-workspace/03_scripts/scripts_run-1796831421503-lvw.json",
+  "audioFileUrl": "/studio-workspace/05_audio/voiceover_run-1796831421503-lvw.wav",
+  "shorts": [],
+  "marketing": {
+    "tiktok": {
+      "caption": "Votre café du matin vous déçoit-il ? ☕️❌ Arrêtez de boire de l'eau chaude sans goût. Découvrez notre Café Artisanal Torréfié à la main pour un arôme intense dès la première gorgée. ✨ Cliquez sur le lien en bio pour transformer vos matins !",
+      "hashtags": "#CafeArtisanal #AmoureuxDuCafe #MorningRoutine #CafeTorrefie #BonCafe"
+    },
+    "instagram": {
+      "caption": "Votre café du matin vous déçoit-il ? 😔\n\nIl est temps de passer au niveau supérieur. Notre Café Artisanal Torréfié révèle des notes riches et authentiques que vous ne trouverez jamais en supermarché. Torréfié en petits lots pour une fraîcheur absolue. 🔥\n\nPrêt(e) à redécouvrir le vrai goût du café ? Commandez le vôtre dès maintenant via le lien en bio ! 👆",
+      "hashtags": "#CafeArtisanal #TorrefactionArtisanale #CafeDeSpecialite #PauseCafe #InstantCafe #PlaisirDuMatin"
+    },
+    "facebook": {
+      "headline": "Votre café du matin vous déçoit-il ? Découvrez la différence artisanale.",
+      "caption": "Ne vous contentez plus d'un café fade et amer. Notre Café Artisanal Torréfié est soigneusement sélectionné et torréfié lentement pour libérer toute la richesse de ses arômes. Offrez-vous l'excellence d'un café de barista directement chez vous. Cliquez sur « Acheter » pour profiter de notre dernière torréfaction !",
+      "hashtags": "#CafeArtisanal #CafeFraichementTorrefie #QualiteSuperieure #AmateurDeCafe"
+    },
+    "whatsapp": {
+      "caption": "Bonjour ! 👋 Votre café du matin vous déçoit-il ? Passez à notre Café Artisanal Torréfié pour des réveils pleins de saveurs et d'arômes authentiques. Envie de goûter la différence ?",
+      "quickReply": "Oui, je veux commander !"
+    },
+    "youtube": {
+      "headline": "Votre café du matin vous déçoit-il ? Voici le secret d'un espresso parfait ! ☕",
+      "caption": "Marre des cafés sans caractère ? Dans cette vidéo, découvrez comment notre Café Artisanal Torréfié transforme votre routine matinale grâce à une torréfaction lente et maîtrisée. Commandez votre paquet fraîchement torréfié ici 👇",
+      "hashtags": "#CafeArtisanal #Torrefaction #BaristaAtHome #CafeDeSpecialite"
+    },
+    "snapchat": {
+      "headline": "Votre café du matin vous déçoit-il ? ☕🔥",
+      "caption": "Passez au Café Artisanal Torréfié ! Arôme intense et fraîcheur garantie. Swipe up pour commander le vôtre ! 👆",
+      "hashtags": "#CafeArtisanal #BonPlanCafe #MorningVibes"
+    }
+  }
+}

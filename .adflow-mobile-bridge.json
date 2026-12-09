@@ -1,0 +1,18 @@
+{
+  "pairingCode": "PAIR-159314",
+  "allowedTelegramChatIds": [],
+  "allowedWhatsappNumbers": [],
+  "telegramEnabled": false,
+  "whatsappEnabled": false,
+  "whatsappMode": "meta_cloud",
+  "whatsappGatewayUrl": "http://127.0.0.1:8080",
+  "whatsappGatewayInstance": "adflow",
+  "whatsappPhoneNumberId": "",
+  "replyVoiceOnVoiceInput": true,
+  "alwaysReplyVoice": false,
+  "voiceEngine": "elevenlabs",
+  "elevenLabsVoiceId": "ukQHnED2bxj4q088aPco",
+  "elevenLabsVoiceUrl": "https://elevenlabs.io/voices/ukQHnED2bxj4q088aPco",
+  "aiStudioVoiceName": "Kore",
+  "logs": []
+}

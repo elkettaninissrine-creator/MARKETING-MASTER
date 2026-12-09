@@ -1,0 +1,209 @@
+[
+  {
+    "id": "tpl-shorts-factory",
+    "name": "Usine à Shorts 100 % Autonome",
+    "description": "Topic Queue → 5 Scripts (Free LLM) → Voice Over WAV → Pack 6 Plateformes → Montage 9:16 → Publish",
+    "isActive": false,
+    "intervalHours": 6,
+    "nodes": [
+      {
+        "id": "node_trigger",
+        "kind": "trigger",
+        "position": {
+          "x": 40,
+          "y": 140
+        },
+        "config": {
+          "label": "Trigger · Cron / Queue",
+          "triggerMode": "topic_queue",
+          "intervalHours": 6,
+          "topic": "",
+          "brandName": "",
+          "heroPrice": "",
+          "language": "french"
+        }
+      },
+      {
+        "id": "node_scripts",
+        "kind": "scripts",
+        "position": {
+          "x": 310,
+          "y": 140
+        },
+        "config": {
+          "label": "5 Scripts (Free LLM)",
+          "provider": "auto",
+          "language": "french"
+        }
+      },
+      {
+        "id": "node_voice",
+        "kind": "voiceover",
+        "position": {
+          "x": 580,
+          "y": 60
+        },
+        "config": {
+          "label": "Voice Over IA (WAV)",
+          "voiceName": "Kore",
+          "voiceStyle": "Energetic, persuasive commercial narrator"
+        }
+      },
+      {
+        "id": "node_marketing",
+        "kind": "marketing",
+        "position": {
+          "x": 580,
+          "y": 230
+        },
+        "config": {
+          "label": "Pack 6 Plateformes",
+          "provider": "auto"
+        }
+      },
+      {
+        "id": "node_editor",
+        "kind": "editor_prep",
+        "position": {
+          "x": 860,
+          "y": 140
+        },
+        "config": {
+          "label": "Assemblage Vidéo 9:16",
+          "format": "9:16"
+        }
+      },
+      {
+        "id": "node_publish",
+        "kind": "publish",
+        "position": {
+          "x": 1130,
+          "y": 140
+        },
+        "config": {
+          "label": "Export & Webhook",
+          "webhookUrl": ""
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "node_trigger",
+        "target": "node_scripts"
+      },
+      {
+        "id": "e2",
+        "source": "node_scripts",
+        "target": "node_voice"
+      },
+      {
+        "id": "e3",
+        "source": "node_scripts",
+        "target": "node_marketing"
+      },
+      {
+        "id": "e4",
+        "source": "node_voice",
+        "target": "node_editor"
+      },
+      {
+        "id": "e5",
+        "source": "node_marketing",
+        "target": "node_editor"
+      },
+      {
+        "id": "e6",
+        "source": "node_editor",
+        "target": "node_publish"
+      }
+    ],
+    "lastRunAt": "2026-12-09T17:55:45.115Z",
+    "nextRunAt": null,
+    "runCount": 2,
+    "createdAt": "2026-12-09T15:49:55.199Z",
+    "updatedAt": "2026-12-09T15:49:55.199Z"
+  },
+  {
+    "id": "tpl-shorts-splitter",
+    "name": "Recyclage Concept → 3 Shorts Viraux",
+    "description": "Trigger → Déconstruction & 3 Shorts → Voix-Off WAV → Pack 6 Plateformes → Export",
+    "isActive": false,
+    "intervalHours": 12,
+    "nodes": [
+      {
+        "id": "node_trigger",
+        "kind": "trigger",
+        "position": {
+          "x": 40,
+          "y": 140
+        },
+        "config": {
+          "label": "Trigger · Concept",
+          "triggerMode": "manual",
+          "intervalHours": 12,
+          "topic": "",
+          "language": "french"
+        }
+      },
+      {
+        "id": "node_shorts",
+        "kind": "shorts",
+        "position": {
+          "x": 320,
+          "y": 140
+        },
+        "config": {
+          "label": "Shorts Splitter (3 Cuts)",
+          "provider": "auto"
+        }
+      },
+      {
+        "id": "node_voice",
+        "kind": "voiceover",
+        "position": {
+          "x": 600,
+          "y": 140
+        },
+        "config": {
+          "label": "Voice Over IA (WAV)",
+          "voiceName": "Puck"
+        }
+      },
+      {
+        "id": "node_publish",
+        "kind": "publish",
+        "position": {
+          "x": 880,
+          "y": 140
+        },
+        "config": {
+          "label": "Export & Webhook",
+          "webhookUrl": ""
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "es1",
+        "source": "node_trigger",
+        "target": "node_shorts"
+      },
+      {
+        "id": "es2",
+        "source": "node_shorts",
+        "target": "node_voice"
+      },
+      {
+        "id": "es3",
+        "source": "node_voice",
+        "target": "node_publish"
+      }
+    ],
+    "lastRunAt": null,
+    "nextRunAt": null,
+    "runCount": 0,
+    "createdAt": "2026-12-09T15:49:55.199Z",
+    "updatedAt": "2026-12-09T15:49:55.199Z"
+  }
+]

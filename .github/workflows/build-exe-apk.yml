@@ -1,0 +1,71 @@
+name: Build Windows EXE & Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies & Electron Builder
+        run: |
+          npm ci
+          npm install -D electron electron-builder
+
+      - name: Build Web bundle & Windows .EXE (NSIS + Portable)
+        run: npm run build:exe
+
+      - name: Upload Windows .EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdFlow-Master-Windows-EXE
+          path: release/*.exe
+
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 17 (Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies & Capacitor Android
+        run: |
+          npm ci
+          npm install @capacitor/core @capacitor/android
+          npm install -D @capacitor/cli
+
+      - name: Build Web bundle & compile Android APK
+        run: |
+          npm run build
+          npx cap add android || true
+          npx cap sync android
+          cd android && ./gradlew assembleDebug
+
+      - name: Upload Android .APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdFlow-Master-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk

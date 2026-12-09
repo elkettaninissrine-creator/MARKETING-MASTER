@@ -1,0 +1,108 @@
+{
+  "runId": "run-1796838934315-znc",
+  "topic": "Test E2E Montre Connectee",
+  "provider": "Google AI Studio Free (Flash Lite)",
+  "model": "gemini-3.1-flash-lite",
+  "scripts": [
+    {
+      "id": "script-1",
+      "angle": "Productivity Focus",
+      "hookTitle": "Maîtrisez votre temps avec la nouvelle montre Ma Marque",
+      "hookSubtitle": "L'accessoire ultime pour les hommes connectés.",
+      "showcaseHeading": "Technologie et élégance",
+      "showcaseSubheading": "Un design premium pour un quotidien ultra-performant.",
+      "benefitsHeading": "Pourquoi l'adopter ?",
+      "benefits": [
+        "Suivi de santé précis",
+        "Notifications en temps réel",
+        "Batterie longue durée",
+        "Étanchéité totale"
+      ],
+      "offerBadge": "Stock limité",
+      "ctaHeading": "Commandez la vôtre",
+      "ctaSubheading": "Livraison offerte sous 48h",
+      "tagline": "Ma Marque : L'excellence au poignet.",
+      "voiceover": "Arrêtez de jongler entre vos appareils. La nouvelle montre Ma Marque centralise tout ce dont vous avez besoin : vos messages, votre santé et vos performances. Design épuré, autonomie impressionnante et précision chirurgicale. Profitez de notre offre spéciale dès aujourd'hui. Cliquez pour commander."
+    },
+    {
+      "id": "script-2",
+      "angle": "Health & Fitness",
+      "hookTitle": "Reprenez le contrôle de votre forme physique aujourd'hui",
+      "hookSubtitle": "Votre coach personnel disponible 24h/24.",
+      "showcaseHeading": "Performance et vitalité",
+      "showcaseSubheading": "Optimisez chaque séance de sport avec précision.",
+      "benefitsHeading": "Vos avantages exclusifs",
+      "benefits": [
+        "Analyse du sommeil",
+        "Capteur cardiaque avancé",
+        "Programmes sportifs intégrés",
+        "GPS haute précision"
+      ],
+      "offerBadge": "-50% aujourd'hui",
+      "ctaHeading": "Obtenir mon pack",
+      "ctaSubheading": "Garantie satisfait ou remboursé",
+      "tagline": "Ma Marque : Boostez vos objectifs.",
+      "voiceover": "Votre santé mérite le meilleur. Avec Ma Marque, suivez vos progrès, votre fréquence cardiaque et la qualité de votre sommeil en temps réel. Ne vous contentez plus de deviner, mesurez vos performances. Profitez d'une remise exceptionnelle sur votre première commande. Cliquez maintenant."
+    },
+    {
+      "id": "script-3",
+      "angle": "Lifestyle/Fashion",
+      "hookTitle": "Le style rencontre enfin l'intelligence technologique",
+      "hookSubtitle": "Plus qu'une montre, un véritable assistant personnel.",
+      "showcaseHeading": "Design indémodable",
+      "showcaseSubheading": "S'adapte à tous vos looks, du bureau à la salle.",
+      "benefitsHeading": "Les atouts de Ma Marque",
+      "benefits": [
+        "Cadran personnalisable",
+        "Châssis en aluminium léger",
+        "Compatible iOS et Android",
+        "Bluetooth ultra-stable"
+      ],
+      "offerBadge": "Derniers exemplaires",
+      "ctaHeading": "Voir les modèles",
+      "ctaSubheading": "Livraison rapide et sécurisée",
+      "tagline": "Ma Marque : Votre style, votre signature.",
+      "voiceover": "Vous cherchez le mélange parfait entre élégance et fonctionnalité ? Découvrez la montre Ma Marque. Personnalisez votre cadran selon vos envies et restez connecté en toute circonstance. Profitez de notre offre spéciale de lancement avant épuisement des stocks. Commandez la vôtre dès maintenant."
+    },
+    {
+      "id": "script-4",
+      "angle": "Problem/Solution",
+      "hookTitle": "Fatigué de manquer vos appels importants ?",
+      "hookSubtitle": "Ne ratez plus aucune notification cruciale.",
+      "showcaseHeading": "Connectivité instantanée",
+      "showcaseSubheading": "Gardez le contact sans sortir votre smartphone.",
+      "benefitsHeading": "Simplifiez votre vie",
+      "benefits": [
+        "Appels mains libres",
+        "Alertes intelligentes",
+        "Interface fluide",
+        "Synchronisation rapide"
+      ],
+      "offerBadge": "Offre flash",
+      "ctaHeading": "Commander maintenant",
+      "ctaSubheading": "Expédition sous 24 heures",
+      "tagline": "Ma Marque : Restez maître de votre flux.",
+      "voiceover": "Trop souvent distrait par votre téléphone ? La montre Ma Marque vous permet de filtrer l'essentiel en un coup d'œil. Appels, messages, alertes, tout est à portée de poignet. Ne ratez plus rien. Profitez de l'offre flash actuelle et simplifiez votre quotidien dès aujourd'hui."
+    },
+    {
+      "id": "script-5",
+      "angle": "Tech Enthusiast",
+      "hookTitle": "La technologie de pointe à portée de main",
+      "hookSubtitle": "Découvrez le futur de la montre connectée.",
+      "showcaseHeading": "Innovation technologique",
+      "showcaseSubheading": "Écran HD haute résolution pour une fluidité totale.",
+      "benefitsHeading": "Une expérience unique",
+      "benefits": [
+        "Processeur ultra-rapide",
+        "Écran tactile réactif",
+        "Résistance aux chocs",
+        "Interface intuitive"
+      ],
+      "offerBadge": "Prix spécial",
+      "ctaHeading": "Profiter de l'offre",
+      "ctaSubheading": "Satisfaction 100% garantie",
+      "tagline": "Ma Marque : L'innovation en mouvement.",
+      "voiceover": "Prêts pour l'expérience ultime ? La montre Ma Marque intègre la dernière technologie pour un quotidien sans accroc. Fluidité, réactivité et durabilité. Ne payez pas le prix fort ailleurs, profitez de notre offre spéciale directement via notre site. Cliquez sur le bouton pour en savoir plus."
+    }
+  ]
+}

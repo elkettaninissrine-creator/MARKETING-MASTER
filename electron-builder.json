@@ -1,0 +1,36 @@
+{
+  "appId": "com.boss4life.admaster.v35",
+  "productName": "BOSS4LIFE AD MASTER V3.5",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "server.ts",
+    "server/**/*",
+    "public/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/pwa-512x512.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "shortcutName": "BOSS4LIFE AD MASTER V3.5"
+  },
+  "portable": {
+    "artifactName": "BOSS4LIFE-AD-MASTER-V3.5-Portable.exe"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "tiktok": {
+    "handle": "",
+    "lastTestedAt": "2026-12-09T16:31:47.108Z",
+    "lastTestStatus": "Non connecté : ajoutez TIKTOK_ACCESS_TOKEN dans Settings > Secrets ou renseignez un Webhook Make / n8n / Zapier / Metricool."
+  }
+}

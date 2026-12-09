@@ -1,0 +1,106 @@
+{
+  "topic": "accroche publicitaire pour montre de luxe",
+  "brandName": "",
+  "scripts": [
+    {
+      "id": "script-1",
+      "angle": "Héritage",
+      "hookTitle": "Le temps est votre actif le plus précieux",
+      "hookSubtitle": "Ne le laissez pas s'écouler sans élégance.",
+      "showcaseHeading": "Précision artisanale",
+      "showcaseSubheading": "Design intemporel, mécanique d'exception.",
+      "benefitsHeading": "L'excellence au poignet",
+      "benefits": [
+        "Mouvement automatique suisse",
+        "Verre saphir inrayable",
+        "Acier chirurgical brossé",
+        "Étanchéité haute performance"
+      ],
+      "offerBadge": "Offre Spéciale limitée",
+      "ctaHeading": "Découvrir la collection",
+      "ctaSubheading": "Livraison offerte et garantie 5 ans",
+      "tagline": "Ma Marque : L'art de maîtriser le temps.",
+      "voiceover": "Le temps ne s'attend pas, il se conquiert. Avec Ma Marque, chaque seconde devient une déclaration d'élégance. Découvrez notre nouvelle collection : l'union parfaite entre héritage horloger et design moderne. Profitez de notre offre spéciale exceptionnelle dès aujourd'hui. Ma Marque, marquez votre époque."
+    },
+    {
+      "id": "script-2",
+      "angle": "Succès",
+      "hookTitle": "Votre réussite mérite un signe distinctif",
+      "hookSubtitle": "Affirmez votre statut avec élégance.",
+      "showcaseHeading": "Incarnation du luxe",
+      "showcaseSubheading": "Une signature visuelle imposante.",
+      "benefitsHeading": "Pourquoi choisir Ma Marque ?",
+      "benefits": [
+        "Matériaux de haute horlogerie",
+        "Finition polie main",
+        "Réserve de marche prolongée",
+        "Bracelet en cuir premium"
+      ],
+      "offerBadge": "Prix de lancement exclusif",
+      "ctaHeading": "Commander maintenant",
+      "ctaSubheading": "Paiement sécurisé en 3x sans frais",
+      "tagline": "Ma Marque : L'audace du succès.",
+      "voiceover": "Le succès ne se raconte pas, il se porte. Chez Ma Marque, nous concevons des montres pour ceux qui visent les sommets. Alliez puissance et raffinement grâce à une mécanique de précision inégalée. Ne passez pas à côté de notre offre spéciale pour rejoindre le cercle des initiés. Ma Marque : le temps vous appartient."
+    },
+    {
+      "id": "script-3",
+      "angle": "Design",
+      "hookTitle": "Le minimalisme à son paroxysme",
+      "hookSubtitle": "La montre qui définit votre style.",
+      "showcaseHeading": "Esthétique épurée",
+      "showcaseSubheading": "L'élégance dans chaque détail.",
+      "benefitsHeading": "Conçue pour durer",
+      "benefits": [
+        "Boîtier ultra-fin",
+        "Index luminescents",
+        "Mouvement automatique fiable",
+        "Élégance polyvalente"
+      ],
+      "offerBadge": "Réduction exclusive",
+      "ctaHeading": "Voir les modèles",
+      "ctaSubheading": "Satisfait ou remboursé sous 30 jours",
+      "tagline": "Ma Marque : Simplement exceptionnelle.",
+      "voiceover": "Parfois, la sobriété est le luxe ultime. Ma Marque revisite les codes de l'horlogerie avec une finesse architecturale qui attire tous les regards. Un garde-temps qui traverse les modes sans jamais faillir. Profitez dès maintenant de notre offre spéciale pour sublimer votre quotidien. Ma Marque, le luxe en toute simplicité."
+    },
+    {
+      "id": "script-4",
+      "angle": "Investissement",
+      "hookTitle": "Une montre n'est pas un accessoire",
+      "hookSubtitle": "C'est un héritage à transmettre.",
+      "showcaseHeading": "Qualité irréprochable",
+      "showcaseSubheading": "Conçue pour défier les décennies.",
+      "benefitsHeading": "La valeur sûre",
+      "benefits": [
+        "Acier inoxydable haute densité",
+        "Mécanisme testé 1000h",
+        "Design intemporel",
+        "Certificat d'authenticité"
+      ],
+      "offerBadge": "Édition limitée spéciale",
+      "ctaHeading": "Accéder à la boutique",
+      "ctaSubheading": "Expédition express sous 24h",
+      "tagline": "Ma Marque : L'éternité à votre poignet.",
+      "voiceover": "Investissez dans ce qui compte. Ma Marque allie robustesse absolue et esthétique rare. Plus qu'une montre, un compagnon de vie qui gagnera en caractère au fil des années. Saisissez notre offre spéciale et offrez-vous l'excellence horlogère à un prix privilégié. Ma Marque, votre héritage commence ici."
+    },
+    {
+      "id": "script-5",
+      "angle": "Exclusivité",
+      "hookTitle": "Ne soyez pas à l'heure, soyez en avance",
+      "hookSubtitle": "Distinction garantie en toute occasion.",
+      "showcaseHeading": "Chef-d'œuvre mécanique",
+      "showcaseSubheading": "La précision au service de l'allure.",
+      "benefitsHeading": "L'excellence sans compromis",
+      "benefits": [
+        "Design breveté",
+        "Étanchéité 10 ATM",
+        "Mouvement automatique japonais",
+        "Confort ergonomique"
+      ],
+      "offerBadge": "Offre de durée limitée",
+      "ctaHeading": "Découvrir la sélection",
+      "ctaSubheading": "Offre réservée aux 100 premiers",
+      "tagline": "Ma Marque : Pour ceux qui osent.",
+      "voiceover": "Le monde appartient à ceux qui maîtrisent leur temps. Avec Ma Marque, imposez votre style avec subtilité et caractère. Une montre d'exception, pensée pour ceux qui ne suivent pas la tendance mais la créent. Profitez de notre offre spéciale dès aujourd'hui. Ma Marque, l'excellence à votre portée."
+    }
+  ]
+}

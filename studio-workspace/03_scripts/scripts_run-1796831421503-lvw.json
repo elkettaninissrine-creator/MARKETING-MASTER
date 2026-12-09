@@ -1,0 +1,108 @@
+{
+  "runId": "run-1796831421503-lvw",
+  "topic": "Café Artisanal Torréfié",
+  "provider": "Google AI Studio Free (Flash)",
+  "model": "gemini-4-hydrogen",
+  "scripts": [
+    {
+      "id": "script-1",
+      "angle": "Douleur / Réveil",
+      "hookTitle": "Votre café du matin vous déçoit-il ?",
+      "hookSubtitle": "Arrêtez de boire du café industriel sans âme.",
+      "showcaseHeading": "L'Art de la Torréfaction",
+      "showcaseSubheading": "Grains frais, torréfiés à la main en petits lots.",
+      "benefitsHeading": "Pourquoi choisir Ma Marque ?",
+      "benefits": [
+        "Arômes riches et intenses dès la première gorgée",
+        "Torréfaction lente pour zéro amertume",
+        "100% grains d'origine éthique et traçable",
+        "Expédié le jour même pour une fraîcheur maximale"
+      ],
+      "offerBadge": "Offre Spéciale Limitée",
+      "ctaHeading": "Je découvre le vrai café",
+      "ctaSubheading": "Livraison rapide et satisfaction garantie.",
+      "tagline": "Ma Marque — Le goût de l'authenticité.",
+      "voiceover": "Vous en avez assez de ce café amer qui vous laisse sur votre faim chaque matin ? Découvrez Ma Marque. Nos grains sont torréfiés lentement de manière artisanale pour libérer des arômes riches, sans aucune amertume. Profitez de notre offre spéciale dès aujourd'hui et transformez votre routine matinale. Cliquez ci-dessous pour commander !"
+    },
+    {
+      "id": "script-2",
+      "angle": "Preuve Sensorielle / Plaisir",
+      "hookTitle": "L'odeur du vrai café fraîchement torréfié.",
+      "hookSubtitle": "Une expérience de barista directement chez vous.",
+      "showcaseHeading": "Ma Marque Artisanal",
+      "showcaseSubheading": "Une mousse onctueuse et des notes de noisette.",
+      "benefitsHeading": "Ce que vous allez adorer :",
+      "benefits": [
+        "Parfum envoûtant qui embaume toute la cuisine",
+        "Notes subtiles de chocolat noir et de caramel",
+        "Convient à toutes vos machines (expresso, filtre, piston)",
+        "Énergie durable sans coup de fatigue"
+      ],
+      "offerBadge": "Stock Limité",
+      "ctaHeading": "Commander mon paquet",
+      "ctaSubheading": "Paiement sécurisé et livraison express.",
+      "tagline": "Ma Marque — Votre pause café réinventée.",
+      "voiceover": "Imaginez cette odeur incroyable de café fraîchement torréfié qui envahit votre cuisine dès le réveil. Avec Ma Marque, offrez-vous une pause digne des meilleurs baristas. Des notes de chocolat noir, une texture veloutée et une fraîcheur incomparable. Ne manquez pas notre offre spéciale du moment. Commandez maintenant !"
+    },
+    {
+      "id": "script-3",
+      "angle": "Éducation / Différenciation",
+      "hookTitle": "Pourquoi votre café de supermarché est-il périmé ?",
+      "hookSubtitle": "Il attend souvent des mois avant d'arriver dans votre tasse.",
+      "showcaseHeading": "La Fraîcheur Absolue",
+      "showcaseSubheading": "De notre torréfacteur à votre tasse en quelques jours.",
+      "benefitsHeading": "La différence Ma Marque :",
+      "benefits": [
+        "Torréfié à la commande, jamais stocké des mois",
+        "Sélection rigoureuse des meilleurs grains arabica",
+        "Respect du savoir-faire artisanal et des producteurs",
+        "Goût authentique préservé grâce au sachet hermétique"
+      ],
+      "offerBadge": "Offre Découverte",
+      "ctaHeading": "Goûter la différence",
+      "ctaSubheading": "Satisfait ou remboursé sous 30 jours.",
+      "tagline": "Ma Marque — L'excellence dans chaque grain.",
+      "voiceover": "Saviez-vous que le café de supermarché est souvent torréfié depuis plus de six mois ? Résultat : il perd tout son arôme. Chez Ma Marque, nous torréfions nos grains de façon artisanale juste avant l'expédition. Redécouvrez le vrai goût du café frais grâce à notre offre spéciale. Cliquez pour en profiter !"
+    },
+    {
+      "id": "script-4",
+      "angle": "Statut / Cadeau de soi",
+      "hookTitle": "Vous méritez mieux qu'un simple café.",
+      "hookSubtitle": "Faites de chaque tasse un moment d'exception.",
+      "showcaseHeading": "L'Excellence Artisanale",
+      "showcaseSubheading": "Le choix des vrais amateurs de café.",
+      "benefitsHeading": "Une qualité sans compromis :",
+      "benefits": [
+        "Grains entiers ou moulus selon votre préférence",
+        "Torréfaction maîtrisée à la seconde près",
+        "Un plaisir quotidien sain et naturel",
+        "Emballage éco-responsable et refermable"
+      ],
+      "offerBadge": "Édition Spéciale",
+      "ctaHeading": "Profiter de l'offre",
+      "ctaSubheading": "Expédition rapide partout chez vous.",
+      "tagline": "Ma Marque — L'art de bien commencer la journée.",
+      "voiceover": "Pourquoi se contenter d'un café ordinaire quand vous pouvez savourer l'excellence chaque matin ? Ma Marque vous propose un café artisanal torréfié avec passion, pour un goût pur et inoubliable. Faites-vous plaisir dès aujourd'hui avec notre offre spéciale. Cliquez sur le lien pour commander le vôtre !"
+    },
+    {
+      "id": "script-5",
+      "angle": "Urgence / Offre Irrésistible",
+      "hookTitle": "Derniers jours pour notre offre spéciale café !",
+      "hookSubtitle": "Testez le meilleur de la torréfaction artisanale.",
+      "showcaseHeading": "Offre Spéciale Ma Marque",
+      "showcaseSubheading": "Le lot artisanal prêt à être expédié.",
+      "benefitsHeading": "Inclus dans votre commande :",
+      "benefits": [
+        "Café artisanal fraîchement torréfié",
+        "Arôme garanti intense et équilibré",
+        "Mouture sur mesure offerte",
+        "Service client réactif et à votre écoute"
+      ],
+      "offerBadge": "Offre Éphémère",
+      "ctaHeading": "J'en profite maintenant",
+      "ctaSubheading": "Quantités limitées, livraison rapide.",
+      "tagline": "Ma Marque — La passion du vrai café.",
+      "voiceover": "Attention, notre offre spéciale sur le café artisanal Ma Marque touche bientôt à sa fin ! C'est le moment idéal pour découvrir des arômes d'exception, torréfiés avec soin pour les vrais passionnés. Ne passez pas à côté de cette fraîcheur unique. Cliquez ci-dessous pour réserver votre paquet avant rupture de stock !"
+    }
+  ]
+}

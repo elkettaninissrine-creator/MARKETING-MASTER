@@ -1,0 +1,70 @@
+{
+  "runId": "run-1796838934315-znc",
+  "workflowId": "tpl-shorts-factory",
+  "workflowName": "Usine à Shorts 100 % Autonome",
+  "generatedAt": "2026-12-09T17:55:45.100Z",
+  "brief": {
+    "topic": "Test E2E Montre Connectee",
+    "brandName": "",
+    "heroPrice": "",
+    "heroOfferLabel": "",
+    "cityOrZone": "",
+    "contactValue": ""
+  },
+  "format": "9:16",
+  "winningScript": {
+    "id": "script-1",
+    "angle": "Productivity Focus",
+    "hookTitle": "Maîtrisez votre temps avec la nouvelle montre Ma Marque",
+    "hookSubtitle": "L'accessoire ultime pour les hommes connectés.",
+    "showcaseHeading": "Technologie et élégance",
+    "showcaseSubheading": "Un design premium pour un quotidien ultra-performant.",
+    "benefitsHeading": "Pourquoi l'adopter ?",
+    "benefits": [
+      "Suivi de santé précis",
+      "Notifications en temps réel",
+      "Batterie longue durée",
+      "Étanchéité totale"
+    ],
+    "offerBadge": "Stock limité",
+    "ctaHeading": "Commandez la vôtre",
+    "ctaSubheading": "Livraison offerte sous 48h",
+    "tagline": "Ma Marque : L'excellence au poignet.",
+    "voiceover": "Arrêtez de jongler entre vos appareils. La nouvelle montre Ma Marque centralise tout ce dont vous avez besoin : vos messages, votre santé et vos performances. Design épuré, autonomie impressionnante et précision chirurgicale. Profitez de notre offre spéciale dès aujourd'hui. Cliquez pour commander."
+  },
+  "scriptsFileUrl": "/studio-workspace/03_scripts/scripts_run-1796838934315-znc.json",
+  "promptFileUrl": null,
+  "audioFileUrl": "/studio-workspace/05_audio/voiceover_run-1796838934315-znc.wav",
+  "mediaImageUrls": [],
+  "mediaVideoUrl": null,
+  "shorts": [],
+  "marketing": {
+    "tiktok": {
+      "caption": "Maîtrisez votre temps avec la nouvelle montre Ma Marque. ⌚️ Élégance et performance à votre poignet. Cliquez pour découvrir le modèle qui vous correspond !",
+      "hashtags": "#MontreConnectee #TechStyle #Productivite #MaMarque #Innovation"
+    },
+    "instagram": {
+      "caption": "Le temps est votre ressource la plus précieuse. ⏳ Maîtrisez chaque seconde avec la nouvelle montre Ma Marque. Design épuré, suivi de santé complet et notifications instantanées. Découvrez la collection via le lien en bio ! ✨",
+      "hashtags": "#SmartWatch #ModeHomme #ModeFemme #TechFrance #MaMarque"
+    },
+    "facebook": {
+      "headline": "Prenez le contrôle total de votre quotidien.",
+      "caption": "Besoin d'optimiser votre emploi du temps tout en restant stylé ? La nouvelle montre connectée Ma Marque allie design sophistiqué et fonctionnalités de pointe pour vous accompagner partout. Commandez la vôtre dès aujourd'hui et profitez de la livraison rapide !",
+      "hashtags": "#Tech #BienEtre #Lifestyle #MaMarque #OffreSpeciale"
+    },
+    "whatsapp": {
+      "caption": "Bonjour ! 😊 Vous cherchez à mieux gérer votre temps ? Notre nouvelle montre connectée Ma Marque vient de sortir. C'est l'outil ultime pour booster votre productivité tout en restant connecté. Curieux d'en savoir plus ?",
+      "quickReply": "Voir la collection"
+    },
+    "youtube": {
+      "headline": "Pourquoi cette montre va changer votre quotidien",
+      "caption": "Dans cette vidéo, on vous présente la nouvelle montre connectée Ma Marque. Design, autonomie, fonctionnalités : découvrez pourquoi elle est indispensable pour maîtriser votre temps en 2024. Lien en description pour en savoir plus !",
+      "hashtags": "#TestTechno #Review #Smartwatch #MaMarque #Gadget"
+    },
+    "snapchat": {
+      "headline": "Maîtrisez votre temps !",
+      "caption": "La nouvelle montre Ma Marque est enfin là. 🔥 Design premium, suivi complet. Swipe up pour voir le catalogue !",
+      "hashtags": "#MaMarque #Smartwatch #Lifestyle"
+    }
+  }
+}

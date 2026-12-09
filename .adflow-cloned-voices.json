@@ -1,0 +1,13 @@
+[
+  {
+    "id": "vc-el-default-chosen",
+    "name": "Ma Voix Choisie ElevenLabs",
+    "engine": "elevenlabs",
+    "description": "Voix ElevenLabs sélectionnée par défaut (eleven_multilingual_v2)",
+    "baseVoiceName": "Kore",
+    "voiceDnaStyle": "ElevenLabs Chosen Voice",
+    "elevenLabsVoiceId": "ukQHnED2bxj4q088aPco",
+    "elevenLabsVoiceUrl": "https://elevenlabs.io/voices/ukQHnED2bxj4q088aPco",
+    "createdAt": "2026-12-09T17:00:07.030Z"
+  }
+]

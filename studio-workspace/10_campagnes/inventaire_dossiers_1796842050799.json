@@ -1,0 +1,126 @@
+{
+  "app": "BOSS4LIFE AD MASTER V3.5",
+  "auditedAt": "2026-12-09T18:47:30.799Z",
+  "folders": [
+    {
+      "key": "01_images",
+      "order": 1,
+      "label": "01. Images & Visuels",
+      "description": "Photos produit, variantes, logos PNG, miniatures et visuels IA",
+      "relativePath": "studio-workspace/01_images",
+      "absolutePath": "/app/applet/studio-workspace/01_images",
+      "fileCount": 0,
+      "totalBytes": 0
+    },
+    {
+      "key": "02_videos",
+      "order": 2,
+      "label": "02. Vidéos & Rushs",
+      "description": "Rushs importés, clips sources, B-rolls et vidéos générées sans limite",
+      "relativePath": "studio-workspace/02_videos",
+      "absolutePath": "/app/applet/studio-workspace/02_videos",
+      "fileCount": 0,
+      "totalBytes": 0
+    },
+    {
+      "key": "03_scripts",
+      "order": 3,
+      "label": "03. Scripts & Sous-titres",
+      "description": "Scripts pub FR/Darija/EN, storyboards, découpages Shorts et fichiers .SRT",
+      "relativePath": "studio-workspace/03_scripts",
+      "absolutePath": "/app/applet/studio-workspace/03_scripts",
+      "fileCount": 3,
+      "totalBytes": 17468
+    },
+    {
+      "key": "04_prompts",
+      "order": 4,
+      "label": "04. Prompts IA",
+      "description": "Prompts Free LLM sauvegardés, réponses créatives et briefs",
+      "relativePath": "studio-workspace/04_prompts",
+      "absolutePath": "/app/applet/studio-workspace/04_prompts",
+      "fileCount": 1,
+      "totalBytes": 807
+    },
+    {
+      "key": "05_audio",
+      "order": 5,
+      "label": "05. Voix & Audio",
+      "description": "Voix-off ElevenLabs & Google AI Studio, musiques de fond et effets sonores",
+      "relativePath": "studio-workspace/05_audio",
+      "absolutePath": "/app/applet/studio-workspace/05_audio",
+      "fileCount": 3,
+      "totalBytes": 1839084
+    },
+    {
+      "key": "06_exports",
+      "order": 6,
+      "label": "06. Exports Finaux",
+      "description": "Vidéos finales rendues (HD/4K), packs prêts à publier et sorties n8n",
+      "relativePath": "studio-workspace/06_exports",
+      "absolutePath": "/app/applet/studio-workspace/06_exports",
+      "fileCount": 3,
+      "totalBytes": 8881
+    },
+    {
+      "key": "07_workflows",
+      "order": 7,
+      "label": "07. Workflows (n8n)",
+      "description": "Scénarios d’automatisation nodale, graphes JSON et pipelines exportables",
+      "relativePath": "studio-workspace/07_workflows",
+      "absolutePath": "/app/applet/studio-workspace/07_workflows",
+      "fileCount": 0,
+      "totalBytes": 0
+    },
+    {
+      "key": "08_projets",
+      "order": 8,
+      "label": "08. Projets Complets",
+      "description": "Sauvegardes complètes de projets BOSS4LIFE & timelines Éditeur Pro",
+      "relativePath": "studio-workspace/08_projets",
+      "absolutePath": "/app/applet/studio-workspace/08_projets",
+      "fileCount": 0,
+      "totalBytes": 0
+    },
+    {
+      "key": "09_voix_clones",
+      "order": 9,
+      "label": "09. Voix Clonées",
+      "description": "Échantillons vocaux, profils clones ElevenLabs & empreintes vocales IA",
+      "relativePath": "studio-workspace/09_voix_clones",
+      "absolutePath": "/app/applet/studio-workspace/09_voix_clones",
+      "fileCount": 0,
+      "totalBytes": 0
+    },
+    {
+      "key": "10_campagnes",
+      "order": 10,
+      "label": "10. Campagnes & Pubs",
+      "description": "Calendriers 10 réseaux sociaux, stratégies auto-planifiées et rapports",
+      "relativePath": "studio-workspace/10_campagnes",
+      "absolutePath": "/app/applet/studio-workspace/10_campagnes",
+      "fileCount": 0,
+      "totalBytes": 0
+    },
+    {
+      "key": "11_templates",
+      "order": 11,
+      "label": "11. Templates & Presets",
+      "description": "Modèles vidéo réutilisables, hooks gagnants, styles et thèmes marque",
+      "relativePath": "studio-workspace/11_templates",
+      "absolutePath": "/app/applet/studio-workspace/11_templates",
+      "fileCount": 0,
+      "totalBytes": 0
+    },
+    {
+      "key": "12_imports_pc",
+      "order": 12,
+      "label": "12. Imports / Exports PC",
+      "description": "Zone d’échange rapide PC, archives JSON et sauvegardes portables",
+      "relativePath": "studio-workspace/12_imports_pc",
+      "absolutePath": "/app/applet/studio-workspace/12_imports_pc",
+      "fileCount": 0,
+      "totalBytes": 0
+    }
+  ]
+}
