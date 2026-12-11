@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'elkettaninissrine@gmail.com';
+    }
+
+    // Validation Blueprints (synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'folderTarget', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'email', 'folderTarget', 'localPcPath', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('email' in data) || (data.email is string && data.email.size() <= 180))
+        && data.folderTarget is string && data.folderTarget in ['pc', 'cloud', 'web']
+        && (!('localPcPath' in data) || (data.localPcPath is string && data.localPcPath.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSnapshot(data, userId) {
+      return data.keys().hasAll(['ownerId', 'label', 'targetMode', 'projectName', 'summary', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'label', 'targetMode', 'projectName', 'summary', 'counts', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 140
+        && data.targetMode is string && data.targetMode in ['pc', 'cloud', 'web']
+        && data.projectName is string && data.projectName.size() <= 140
+        && data.summary is string && data.summary.size() <= 4000
+        && (!('counts' in data) || data.counts is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMlRule(data, userId) {
+      return data.keys().hasAll(['ownerId', 'category', 'patternText', 'actionDirective', 'confidence', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'category', 'patternText', 'actionDirective', 'confidence', 'active', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.patternText is string && data.patternText.size() >= 1 && data.patternText.size() <= 300
+        && data.actionDirective is string && data.actionDirective.size() >= 1 && data.actionDirective.size() <= 600
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 100
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll(['ownerId', 'spaceName', 'title', 'status', 'priority', 'assigneeType', 'assigneeName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'spaceName', 'title', 'status', 'priority', 'assigneeType', 'assigneeName', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.spaceName is string && data.spaceName.size() >= 1 && data.spaceName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.status is string && data.status in ['todo', 'in_progress', 'review', 'done']
+        && data.priority is string && data.priority in ['urgent', 'high', 'normal', 'low']
+        && data.assigneeType is string && data.assigneeType in ['human', 'ai_agent']
+        && data.assigneeName is string && data.assigneeName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHrMember(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'role', 'department', 'status', 'dailyTarget', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'role', 'department', 'status', 'dailyTarget', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 60
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.status is string && data.status in ['active', 'paused', 'onboarding']
+        && data.dailyTarget is number && data.dailyTarget >= 0 && data.dailyTarget <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Profile (PII isolated to owner or verified admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'folderTarget', 'localPcPath', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // 2. Cloud Workspace Snapshots
+      match /snapshots/{snapshotId} {
+        allow get: if isValidId(userId) && isValidId(snapshotId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(snapshotId)
+          && isOwner(userId)
+          && isValidSnapshot(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(snapshotId)
+          && isValidSnapshot(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'targetMode', 'projectName', 'summary', 'counts', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(snapshotId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 3. Personal Adaptive ML Rules
+      match /mlRules/{ruleId} {
+        allow get: if isValidId(userId) && isValidId(ruleId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(ruleId)
+          && isOwner(userId)
+          && isValidMlRule(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(ruleId)
+          && isValidMlRule(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'patternText', 'actionDirective', 'confidence', 'active', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(ruleId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 4. ClickUp Cloud Tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(taskId)
+          && isOwner(userId)
+          && isValidTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(taskId)
+          && isValidTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['spaceName', 'title', 'status', 'priority', 'assigneeType', 'assigneeName', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 5. HR Team Members Cloud Mirror
+      match /hrMembers/{memberId} {
+        allow get: if isValidId(userId) && isValidId(memberId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(memberId)
+          && isOwner(userId)
+          && isValidHrMember(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(memberId)
+          && isValidHrMember(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'role', 'department', 'status', 'dailyTarget', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(memberId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

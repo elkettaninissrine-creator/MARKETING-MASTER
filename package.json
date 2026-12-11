@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "heydern",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -19,15 +19,22 @@
   "dependencies": {
     "@google/genai": "^3.8.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@types/three": "^0.187.0",
+    "@vis.gl/react-google-maps": "^1.10.2",
     "@vitejs/plugin-react": "^6.1.1",
     "@xyflow/react": "^13.0.3",
+    "docx": "^9.16.2",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
+    "firebase": "^13.5.0",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.0"
+    "three": "^0.187.0",
+    "vite": "^8.3.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
@@ -40,5 +47,46 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "build": {
+    "appId": "com.heydern.studio",
+    "productName": "HEYDERN",
+    "directories": {
+      "output": "dist-releases/windows"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "server.ts",
+      "server/**/*",
+      "public/**/*",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "localFilmCraftPath": "E:\\FilmCraft-Lite",
+      "localOllamaModelsPath": "E:\\Ollama\\models",
+      "pcBridgePort": 8765
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "public/pwa-512x512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "HEYDERN"
+    },
+    "portable": {
+      "artifactName": "HEYDERN-Portable.exe"
+    }
   }
 }

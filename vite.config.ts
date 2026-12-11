@@ -15,10 +15,10 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'BOSS4LIFE AD MASTER V3.5',
-          short_name: 'BOSS4LIFE V3.5',
+          name: 'HEYDERN v1',
+          short_name: 'HEYDERN v1',
           description:
-            'BOSS4LIFE AD MASTER V3.5 : génération et édition vidéo sans limite, Super-Agents IA, clonage vocal, 12 dossiers automatiques et publication sur 10 plateformes.',
+            'HEYDERN v1 — AI Video, Streaming & Business Studio : génération et édition vidéo sans limite, Super-Agents IA, FilmCraft-Lite, Studio Live, CRM et publication multi-plateformes.',
           theme_color: '#0D0B0E',
           background_color: '#0D0B0E',
           display: 'standalone',
@@ -81,8 +81,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -104,6 +103,22 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      chunkSizeWarningLimit: 900,
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules/@xyflow/')) return 'xyflow-vendor';
+            if (id.includes('node_modules/motion/')) return 'motion-vendor';
+            if (id.includes('node_modules/lucide-react/')) return 'icons-vendor';
+            if (id.includes('node_modules/react-dom/') || id.includes('node_modules/react/')) {
+              return 'react-vendor';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
@@ -114,7 +129,18 @@ export default defineConfig(() => {
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      watch:
+        process.env.DISABLE_HMR === 'true'
+          ? null
+          : {
+              ignored: [
+                '**/studio-workspace/**',
+                '**/dist/**',
+                '**/dist-releases/**',
+                '**/android/**',
+                '**/.adflow-*.json',
+              ],
+            },
     },
   };
 });

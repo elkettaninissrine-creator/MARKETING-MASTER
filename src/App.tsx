@@ -1,7 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   Bot,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Cpu,
   Download,
   FileText,
@@ -10,6 +14,7 @@ import {
   ImagePlus,
   Laptop,
   Layers,
+  LayoutGrid,
   Loader2,
   Music,
   Save,
@@ -20,6 +25,7 @@ import {
   Trash2,
   Type,
   Upload,
+  UserCheck,
   Workflow,
 } from 'lucide-react';
 import {
@@ -33,8 +39,10 @@ import {
   AutopilotJob,
   BatchVideoVariation,
   ChatClientDirectives,
+  fetchBuilderConfigApi,
   FreeProviderId,
   generateFiveScripts,
+  observePersonalMlApi,
   saveProjectToWorkspaceApi,
   WorkflowRunRecord,
   WorkspaceFolderKey,
@@ -45,31 +53,164 @@ import {
   AdPacing,
   AdScriptCopy,
   AdThemeId,
+  AppBuilderConfig,
+  BusinessCategoryProfile,
   CampaignProject,
   FunnelStep,
   MediaVariant,
   ProductBrief,
   VideoExportQuality,
 } from './types/campaign';
-import { StepProductBrief } from './components/StepProductBrief';
-import { StepApiIntegrations } from './components/StepApiIntegrations';
-import { StepVideoScripts } from './components/StepVideoScripts';
-import { N8nWorkflowStudio } from './components/N8nWorkflowStudio';
-import { StepAutopilot } from './components/StepAutopilot';
 import { ExportStatus, VideoStage, VideoStageHandle } from './components/VideoStage';
 import { MediaManagerPanel } from './components/MediaManagerPanel';
-import { StepPublishHub } from './components/StepPublishHub';
 import { StepCopilotMaster } from './components/StepCopilotMaster';
 import { AiActionChatbot } from './components/AiActionChatbot';
-import { StepProEditor } from './components/StepProEditor';
+import { StepCategorySelection } from './components/StepCategorySelection';
+import { SocialResolutionBar } from './components/SocialResolutionBar';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import {
   AppDistributionModal,
   OfflineIndicator,
   PWAInstallButton,
 } from './components/AppDistributionModal';
+import { AiAutoDirectorModal } from './components/AiAutoDirectorModal';
+import { VideoDirectorAgentPanel } from './components/VideoDirectorAgentPanel';
 
-// Fresh storage key so the app opens 100% blank with zero pre-filled product campaigns
-const STORAGE_KEY = 'adflow_master_blank_v2';
+const StepProductBrief = lazy(() =>
+  import('./components/StepProductBrief').then((m) => ({ default: m.StepProductBrief }))
+);
+const StepApiIntegrations = lazy(() =>
+  import('./components/StepApiIntegrations').then((m) => ({ default: m.StepApiIntegrations }))
+);
+const StepVideoScripts = lazy(() =>
+  import('./components/StepVideoScripts').then((m) => ({ default: m.StepVideoScripts }))
+);
+const N8nWorkflowStudio = lazy(() =>
+  import('./components/N8nWorkflowStudio').then((m) => ({ default: m.N8nWorkflowStudio }))
+);
+const StepAutopilot = lazy(() =>
+  import('./components/StepAutopilot').then((m) => ({ default: m.StepAutopilot }))
+);
+const StepPublishHub = lazy(() =>
+  import('./components/StepPublishHub').then((m) => ({ default: m.StepPublishHub }))
+);
+const StepProEditor = lazy(() =>
+  import('./components/StepProEditor').then((m) => ({ default: m.StepProEditor }))
+);
+const OfficeHubModule = lazy(() =>
+  import('./components/OfficeHubModule').then((m) => ({ default: m.OfficeHubModule }))
+);
+const CRMModule = lazy(() =>
+  import('./components/CRMModule').then((m) => ({ default: m.CRMModule }))
+);
+const StreamingRecordingStudio = lazy(() =>
+  import('./components/StreamingRecordingStudio').then((m) => ({
+    default: m.StreamingRecordingStudio,
+  }))
+);
+const AgentsModule = lazy(() =>
+  import('./components/AgentsModule').then((m) => ({ default: m.AgentsModule }))
+);
+const SkillsModule = lazy(() =>
+  import('./components/SkillsModule').then((m) => ({ default: m.SkillsModule }))
+);
+const BackendAdminModule = lazy(() =>
+  import('./components/BackendAdminModule').then((m) => ({ default: m.BackendAdminModule }))
+);
+const SettingsModule = lazy(() =>
+  import('./components/SettingsModule').then((m) => ({ default: m.SettingsModule }))
+);
+const ReadMeBookModal = lazy(() =>
+  import('./components/ReadMeBookModal').then((m) => ({ default: m.ReadMeBookModal }))
+);
+const VideoWorkflowStrip = lazy(() =>
+  import('./components/VideoWorkflowStrip').then((m) => ({ default: m.VideoWorkflowStrip }))
+);
+const AppWorkflowsHub = lazy(() =>
+  import('./components/AppWorkflowsHub').then((m) => ({ default: m.AppWorkflowsHub }))
+);
+const CustomBuilderModuleView = lazy(() =>
+  import('./components/CustomBuilderModuleView').then((m) => ({
+    default: m.CustomBuilderModuleView,
+  }))
+);
+const AutomationModule = lazy(() =>
+  import('./components/AutomationModule').then((m) => ({ default: m.AutomationModule }))
+);
+const PcAccessModule = lazy(() =>
+  import('./components/PcAccessModule').then((m) => ({ default: m.PcAccessModule }))
+);
+const CallCenterModule = lazy(() =>
+  import('./components/CallCenterModule').then((m) => ({ default: m.CallCenterModule }))
+);
+const WebsitesModule = lazy(() =>
+  import('./components/WebsitesModule').then((m) => ({ default: m.WebsitesModule }))
+);
+const BusinessOsModule = lazy(() =>
+  import('./components/BusinessOsModule').then((m) => ({ default: m.BusinessOsModule }))
+);
+const DevStudioModule = lazy(() =>
+  import('./components/DevStudioModule').then((m) => ({ default: m.DevStudioModule }))
+);
+const HumanResourcesModule = lazy(() =>
+  import('./components/HumanResourcesModule').then((m) => ({ default: m.HumanResourcesModule }))
+);
+const ClickUpCloneModule = lazy(() =>
+  import('./components/ClickUpCloneModule').then((m) => ({ default: m.ClickUpCloneModule }))
+);
+const PersonalMlBrainModule = lazy(() =>
+  import('./components/PersonalMlBrainModule').then((m) => ({ default: m.PersonalMlBrainModule }))
+);
+const AccountSyncModule = lazy(() =>
+  import('./components/AccountSyncModule').then((m) => ({ default: m.AccountSyncModule }))
+);
+const GamingModule = lazy(() =>
+  import('./components/GamingModule').then((m) => ({ default: m.GamingModule }))
+);
+const AndroidPhoneEmulatorModule = lazy(() =>
+  import('./components/AndroidPhoneEmulatorModule').then((m) => ({
+    default: m.AndroidPhoneEmulatorModule,
+  }))
+);
+const FinanceTradingModule = lazy(() =>
+  import('./components/FinanceTradingModule').then((m) => ({
+    default: m.FinanceTradingModule,
+  }))
+);
+const Studio3DModule = lazy(() =>
+  import('./components/Studio3DModule').then((m) => ({
+    default: m.Studio3DModule,
+  }))
+);
+const PodEmpireModule = lazy(() =>
+  import('./components/PodEmpireModule').then((m) => ({
+    default: m.PodEmpireModule,
+  }))
+);
+const PcOneClickInstallerModal = lazy(() =>
+  import('./components/PcOneClickInstallerModal').then((m) => ({
+    default: m.PcOneClickInstallerModal,
+  }))
+);
+const MediaBuyingMarketIntelModule = lazy(() =>
+  import('./components/MediaBuyingMarketIntelModule').then((m) => ({
+    default: m.MediaBuyingMarketIntelModule,
+  }))
+);
+const WaSenderGoogleMapsModule = lazy(() =>
+  import('./components/WaSenderGoogleMapsModule').then((m) => ({
+    default: m.WaSenderGoogleMapsModule,
+  }))
+);
+const HeaderAccountLoginModal = lazy(() =>
+  import('./components/HeaderAccountLoginModal').then((m) => ({
+    default: m.HeaderAccountLoginModal,
+  }))
+);
+import type { ActiveBusinessSession } from './components/HeaderAccountLoginModal';
+
+// Fresh storage key so the app opens with category selection
+const STORAGE_KEY = 'adflow_master_blank_v35';
 const SWATCH_CYCLE = ['#E11D64', '#E7C796', '#2563EB', '#181417', '#9D6B3B', '#581629'];
 
 function loadInitialProjects(): CampaignProject[] {
@@ -94,35 +235,106 @@ function loadInitialProjects(): CampaignProject[] {
 }
 
 const FUNNEL_STEPS: { id: FunnelStep; label: string }[] = [
+  { id: 'category', label: '0. Catégories' },
   { id: 'copilot', label: '1. Copilote' },
   { id: 'script', label: '2. Scripts' },
   { id: 'studio', label: '3. Éditeur' },
   { id: 'pro-editor', label: '4. Éditeur Pro' },
   { id: 'autopilot', label: '5. Workflows' },
   { id: 'publish', label: '6. Publier' },
-  { id: 'api', label: '7. API & Dossiers' },
+  { id: 'api', label: '7. Intégrations API & Plateformes' },
 ];
+
+const SUITE_CATEGORIES: Array<{
+  title: string;
+  items: { id: FunnelStep | 'readme'; label: string }[];
+}> = [
+  {
+    title: 'Croissance, Prospection & Finance',
+    items: [
+      { id: 'media-buying', label: 'Media Buying & Web Search' },
+      { id: 'wa-sender-maps', label: 'WA Sender & Google Maps' },
+      { id: 'finance-trading', label: 'Finance & Trading' },
+      { id: 'crm', label: 'CRM Clients & Commandes' },
+      { id: 'call-center', label: 'Call Center' },
+      { id: 'websites', label: 'Sites Web & Landing' },
+    ],
+  },
+  {
+    title: 'Création, Streaming & 3D',
+    items: [
+      { id: 'studio-3d', label: 'Studio 3D & IA' },
+      { id: 'pod', label: 'Print On Demand (POD Empire)' },
+      { id: 'streaming', label: 'Studio Live & Record' },
+      { id: 'gaming', label: 'Gaming & OBS Master' },
+      { id: 'android-bridge', label: 'Android & Téléphone (PC ↔ Phone)' },
+    ],
+  },
+  {
+    title: 'Business, Équipe & Bureautique',
+    items: [
+      { id: 'office', label: 'Hub Bureautique (Word / Excel / PDF)' },
+      { id: 'hr', label: 'Ressources Humaines' },
+      { id: 'clickup', label: 'Gestion Projets (ClickUp)' },
+      { id: 'business', label: 'Business OS' },
+    ],
+  },
+  {
+    title: 'Agents, Automation & Système',
+    items: [
+      { id: 'agents', label: 'Agents IA Autonomes' },
+      { id: 'skills', label: 'Skills & Frameworks' },
+      { id: 'ml-brain', label: 'Cerveau ML Personnel' },
+      { id: 'automation', label: 'Automation & Cron' },
+      { id: 'workflows-app', label: 'Workflows V3.5' },
+      { id: 'pc-access', label: 'Pont PC Windows (8765)' },
+      { id: 'dev-studio', label: 'Dev Studio' },
+      { id: 'account', label: 'Compte & Sauvegarde' },
+      { id: 'admin', label: 'Build, QA & Kit de Livraison' },
+      { id: 'settings', label: 'Paramètres' },
+      { id: 'readme', label: 'Livre-Manuel Complet' },
+    ],
+  },
+];
+
+const ALL_SUITE_NAV_ITEMS: { id: FunnelStep | 'readme'; label: string }[] = SUITE_CATEGORIES.flatMap(
+  (c) => c.items
+);
 
 export default function App() {
   const stageRef = useRef<VideoStageHandle | null>(null);
+  const suiteSliderRef = useRef<HTMLDivElement | null>(null);
   const quickVideoInputRef = useRef<HTMLInputElement | null>(null);
   const quickImagesInputRef = useRef<HTMLInputElement | null>(null);
   const quickAudioInputRef = useRef<HTMLInputElement | null>(null);
   const quickLogoInputRef = useRef<HTMLInputElement | null>(null);
 
+  const slideSuiteBar = (dir: 'left' | 'right') => {
+    const el = suiteSliderRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === 'left' ? -380 : 380, behavior: 'smooth' });
+  };
+
   const [projects, setProjects] = useState<CampaignProject[]>(loadInitialProjects);
   const [activeProjectId, setActiveProjectId] = useState<string>(() => projects[0]?.id || '');
-  const [step, setStep] = useState<FunnelStep>('copilot');
+  const [step, setStep] = useState<FunnelStep>('category');
   const [autopilotView, setAutopilotView] = useState<'canvas' | 'scheduler'>('canvas');
   const [editorDockTab, setEditorDockTab] = useState<
     'executive' | 'scripts' | 'workflows' | 'publish' | 'api'
-  >('executive');
+  >('workflows');
   const [executiveOpen, setExecutiveOpen] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<FreeProviderId>('auto');
   const [inspectorTab, setInspectorTab] = useState<'style' | 'copy'>('style');
   const [pendingAutoExport, setPendingAutoExport] = useState(false);
   const [publishRefreshKey, setPublishRefreshKey] = useState(0);
   const [showDistributionModal, setShowDistributionModal] = useState(false);
+  const [showPcInstallerModal, setShowPcInstallerModal] = useState(false);
+  const [showAiAutoDirector, setShowAiAutoDirector] = useState(false);
+  const [showReadMeBook, setShowReadMeBook] = useState(false);
+  const [showAllModulesMenu, setShowAllModulesMenu] = useState(false);
+  const [showStudioSafeZones, setShowStudioSafeZones] = useState(false);
+  const [builderConfig, setBuilderConfig] = useState<AppBuilderConfig | null>(null);
+  const [activeCustomModuleId, setActiveCustomModuleId] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<ExportStatus>({
     exporting: false,
     progress: 0,
@@ -131,6 +343,18 @@ export default function App() {
   });
   const [savingProjectDisk, setSavingProjectDisk] = useState(false);
   const [projectSaveNotice, setProjectSaveNotice] = useState<string | null>(null);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [showHeaderLoginModal, setShowHeaderLoginModal] = useState(false);
+  const [activeUserSession, setActiveUserSession] = useState<ActiveBusinessSession | null>(() => {
+    try {
+      const raw =
+        localStorage.getItem('heydern_active_user_session') ||
+        localStorage.getItem('boss4life_active_user_session');
+      return raw ? (JSON.parse(raw) as ActiveBusinessSession) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Unlimited Batch Video Factory queue state
   const [batchCountInput, setBatchCountInput] = useState(3);
@@ -152,6 +376,30 @@ export default function App() {
   }, [projects]);
 
   useEffect(() => {
+    void fetchBuilderConfigApi()
+      .then((res) => setBuilderConfig(res.config))
+      .catch(() => {
+        // Keep default branding if offline
+      });
+  }, []);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
+
+  // Personal Adaptive Machine Learning Brain: passively learns from user module usage
+  useEffect(() => {
+    void observePersonalMlApi({
+      module: step,
+      action: `Navigation active vers ${step}`,
+      detail: `${project.name || 'Projet'} · ${project.format} · ${project.language}`,
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  useEffect(() => {
     if (pendingAutoExport && step === 'studio') {
       const timer = setTimeout(() => {
         stageRef.current?.startExport();
@@ -160,6 +408,25 @@ export default function App() {
       return () => clearTimeout(timer);
     }
   }, [pendingAutoExport, step]);
+
+  // Global keyboard shortcuts (Ctrl+S save to 08_projets, Ctrl+E export video, Escape close modals)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSaveProjectToWorkspace();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        handleHeaderExport();
+      } else if (e.key === 'Escape') {
+        setShowReadMeBook(false);
+        setShowDistributionModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, project]);
 
   // Sequential Unlimited Batch Video Export Runner
   useEffect(() => {
@@ -202,7 +469,7 @@ export default function App() {
         return;
       }
       void stageRef.current?.startExport({
-        filenamePrefix: `${project.name || 'BOSS4LIFE'}-lot-${batchIndex + 1}`,
+        filenamePrefix: `${project.name || 'HEYDERN'}-lot-${batchIndex + 1}`,
         onComplete: () => {
           setBatchCompletedCount((c) => c + 1);
           setBatchIndex((i) => i + 1);
@@ -308,7 +575,7 @@ export default function App() {
     setProjectSaveNotice(null);
     try {
       const res = await saveProjectToWorkspaceApi({
-        filename: project.name || 'Projet BOSS4LIFE',
+        filename: project.name || 'Projet HEYDERN',
         project,
       });
       setProjectSaveNotice(`Sauvegardé dans 08_projets/${res.file.name}`);
@@ -330,7 +597,7 @@ export default function App() {
       const topic =
         project.brief.productName.trim() ||
         project.name.trim() ||
-        'Campagne Publicitaire BOSS4LIFE';
+        'Campagne Publicitaire HEYDERN';
       const variations: BatchVideoVariation[] = [];
       let scriptsPool: AdScriptCopy[] = [];
       try {
@@ -640,6 +907,7 @@ export default function App() {
         customDurationSec: directives.setCustomDurationSec ?? p.customDurationSec,
         audioSrc: directives.applyAudioUrl || p.audioSrc,
         includeAudio: Boolean(directives.applyAudioUrl) || p.includeAudio,
+        videoSrc: directives.applyVideoSrc || p.videoSrc,
       };
     });
 
@@ -674,20 +942,53 @@ export default function App() {
       <input ref={quickAudioInputRef} type="file" accept="audio/*" onChange={handleQuickAudioUpload} className="hidden" />
       <input ref={quickLogoInputRef} type="file" accept="image/*" onChange={handleQuickLogoUpload} className="hidden" />
 
-      {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0D0B0E]/94 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-8 px-6 py-4">
+      {/* Google Maps Platform Demo Key Quota Banner */}
+      {gmpQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+
+      {/* Optional Live Announcement Banner from Backend App Builder */}
+      {builderConfig?.announcementBanner?.trim() && (
+        <div
+          className="px-4 py-1.5 text-center text-xs font-semibold text-white"
+          style={{ backgroundColor: builderConfig.accentColor || '#E11D64' }}
+        >
+          {builderConfig.announcementBanner}
+        </div>
+      )}
+
+      {/* Strict 3-Zone Top Bar Contract — Zero right-edge clipping */}
+      <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0D0B0E]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 xl:gap-5 px-4 lg:px-6 py-3">
           {/* Zone 1: Single-element brand wordmark */}
           <button
             type="button"
             onClick={() => setStep('studio')}
-            className="font-display text-lg lg:text-xl font-bold tracking-[0.03em] text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex flex-col items-start text-left whitespace-nowrap shrink-0 cursor-pointer"
           >
-            BOSS4LIFE AD MASTER V3.5
+            <span className="font-display text-base xl:text-lg font-bold tracking-[0.06em] text-white leading-none">
+              {builderConfig?.appName || 'HEYDERN v1'}
+            </span>
+            <span className="hidden xl:block text-[10px] font-medium tracking-wide text-[#E7C796] mt-0.5">
+              AI Video, Streaming &amp; Business Studio
+            </span>
           </button>
 
           {/* Zone 2: Concise single-line funnel links */}
-          <nav className="hidden md:flex items-center gap-4 lg:gap-5 text-xs lg:text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-2.5 lg:gap-3.5 xl:gap-4 text-xs font-medium min-w-0">
             {FUNNEL_STEPS.map((item) => {
               const active = step === item.id;
               return (
@@ -704,30 +1005,43 @@ export default function App() {
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-[17px] h-[2px] bg-[#E11D64]" />
+                    <span className="absolute inset-x-0 -bottom-[13px] h-[2px] bg-[#E11D64]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Single primary CTA */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Multi-User Account Login + Primary Video Export CTA */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowHeaderLoginModal(true)}
+              title="Se connecter à un compte utilisateur, sauvegarder ou reprendre son business en cours"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E7C796]/50 bg-[#1B1418] px-3 text-xs font-semibold text-[#E7C796] transition-colors hover:bg-[#E7C796] hover:text-black whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <UserCheck className="h-3.5 w-3.5 shrink-0" />
+              <span className="max-w-[140px] truncate">
+                {activeUserSession ? activeUserSession.displayName : 'Comptes & Login'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={handleHeaderExport}
               disabled={exportStatus.exporting}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#E11D64] px-4 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#C81757] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E11D64] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#C81757] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {exportStatus.exporting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="tabular-nums">Export {exportStatus.progress}%</span>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span className="tabular-nums">{exportStatus.progress}%</span>
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4" />
-                  <span>Exporter la vidéo</span>
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span>Exporter</span>
+                  <span className="hidden xl:inline">la vidéo</span>
                 </>
               )}
             </button>
@@ -735,12 +1049,12 @@ export default function App() {
         </div>
       </header>
 
-      {/* Workspace Project Switcher & Mobile Funnel Navigation */}
+      {/* Unified Single-Line Workspace Toolbar & Mobile Funnel Navigation */}
       <div className="border-b border-white/6 bg-[#120E11]">
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-6 py-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <label htmlFor="project-switcher" className="text-xs text-[#9B8992] whitespace-nowrap">
-              Projet :
+        <div className="mx-auto flex max-w-[1360px] flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 px-4 lg:px-6 py-2">
+          <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
+            <label htmlFor="project-switcher" className="text-[11px] text-[#9B8992] whitespace-nowrap shrink-0">
+              Projet
             </label>
             <select
               id="project-switcher"
@@ -749,7 +1063,7 @@ export default function App() {
                 setActiveProjectId(e.target.value);
                 setExportStatus({ exporting: false, progress: 0, lastUrl: null, ext: 'webm' });
               }}
-              className="h-9 max-w-[260px] rounded-lg border border-white/12 bg-[#0D0B0E] px-3 text-xs font-semibold text-white focus:border-[#E11D64] focus:outline-none truncate"
+              className="h-8 max-w-[175px] rounded-md border border-white/12 bg-[#0D0B0E] px-2.5 text-xs font-semibold text-white focus:border-[#E11D64] focus:outline-none truncate"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id} className="bg-[#140F12]">
@@ -761,10 +1075,11 @@ export default function App() {
             <button
               type="button"
               onClick={handleCreateBlankProject}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B1418] px-3 text-xs font-medium text-[#E7C796] transition-colors hover:border-[#E7C796]/50 cursor-pointer whitespace-nowrap"
+              title="Créer un nouveau projet vierge"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/10 bg-[#1B1418] px-2.5 text-xs font-medium text-[#E7C796] transition-colors hover:border-[#E7C796]/50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FolderPlus className="h-3.5 w-3.5" />
-              <span>Nouveau projet vierge</span>
+              <span>Nouveau</span>
             </button>
 
             <button
@@ -772,38 +1087,38 @@ export default function App() {
               onClick={() => void handleSaveProjectToWorkspace()}
               disabled={savingProjectDisk}
               title="Enregistrer le projet complet dans studio-workspace/08_projets/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-950/25 px-3 text-xs font-medium text-emerald-300 transition-colors hover:border-emerald-400 cursor-pointer whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-950/25 px-2.5 text-xs font-medium text-emerald-300 transition-colors hover:border-emerald-400 cursor-pointer whitespace-nowrap shrink-0"
             >
               {savingProjectDisk ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Save className="h-3.5 w-3.5" />
               )}
-              <span>Sauver (08_projets)</span>
+              <span>Sauver</span>
             </button>
 
             <button
               type="button"
               onClick={handleDeleteCurrentProject}
               title={projects.length > 1 ? 'Supprimer ce projet' : 'Réinitialiser ce projet à vide'}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/8 px-2.5 text-xs text-[#9B8992] hover:text-rose-400 cursor-pointer whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/8 px-2 text-xs text-[#9B8992] hover:text-rose-400 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{projects.length > 1 ? 'Supprimer' : 'Vider'}</span>
+              <span className="hidden xl:inline">{projects.length > 1 ? 'Supprimer' : 'Vider'}</span>
             </button>
 
             {projectSaveNotice && (
-              <span className="text-[11px] font-mono text-emerald-400">{projectSaveNotice}</span>
+              <span className="text-[11px] font-mono text-emerald-400 truncate max-w-[180px]">{projectSaveNotice}</span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 md:hidden overflow-x-auto">
+          <div className="flex items-center gap-1.5 md:hidden overflow-x-auto w-full pb-1">
             {FUNNEL_STEPS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setStep(item.id)}
-                className={`h-8 rounded-md px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                className={`h-7 rounded-md px-2.5 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
                   step === item.id ? 'bg-[#E11D64] text-white' : 'bg-[#1B1418] text-[#B7A6AF]'
                 }`}
               >
@@ -812,38 +1127,264 @@ export default function App() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setExecutiveOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E11D64]/50 bg-[#E11D64]/15 px-3 text-xs font-semibold text-white transition-colors hover:bg-[#E11D64] cursor-pointer whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#E11D64]/45 bg-[#E11D64]/15 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#E11D64] cursor-pointer whitespace-nowrap"
             >
               <Bot className="h-3.5 w-3.5 text-[#E7C796]" />
-              <span>Agent Copilote Exécutif</span>
+              <span>Copilote IA</span>
             </button>
 
             <PWAInstallButton compact />
 
             <button
               type="button"
+              onClick={() => setShowPcInstallerModal(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 cursor-pointer whitespace-nowrap"
+            >
+              <Cpu className="h-3.5 w-3.5 text-emerald-300" />
+              <span>Installer PC</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowDistributionModal(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/12 bg-[#1B1418] px-3 text-xs font-semibold text-white transition-colors hover:border-[#E7C796]/60 hover:text-[#E7C796] cursor-pointer whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/12 bg-[#1B1418] px-2.5 text-xs font-semibold text-white transition-colors hover:border-[#E7C796]/60 hover:text-[#E7C796] cursor-pointer whitespace-nowrap"
             >
               <Laptop className="h-3.5 w-3.5 text-[#E7C796]" />
               <span>Web · EXE · APK</span>
             </button>
 
-            <div className="hidden lg:flex items-center gap-2.5 text-xs text-[#9B8992] pl-1">
-              <span className="tabular-nums">{project.variants.length} img</span>
+            <button
+              type="button"
+              onClick={() => setShowReadMeBook(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#E7C796]/45 bg-[#E7C796]/15 px-2.5 text-xs font-semibold text-[#E7C796] transition-colors hover:bg-[#E7C796]/25 cursor-pointer whitespace-nowrap shadow-sm"
+              title="Documentation Complète, Manuel PDF, Fichier Word et Vidéo Démo 1080p"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#E7C796]" />
+              <span className="hidden sm:inline">Documentation &amp; Vidéo</span>
+              <span className="sm:hidden">Docs &amp; Vidéo</span>
+              <span className="ml-0.5 rounded bg-[#E11D64] px-1.5 py-0.5 text-[9px] font-bold text-white uppercase tracking-wider">
+                PDF · DOCX · 1080p
+              </span>
+            </button>
+
+            <div className="hidden lg:flex items-center gap-2 text-[11px] text-[#9B8992] pl-1 tabular-nums whitespace-nowrap">
+              <span>{project.variants.length} img</span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums text-[#E7C796]">{project.format}</span>
+              <span className="text-[#E7C796] font-semibold">{project.format}</span>
             </div>
           </div>
         </div>
       </div>
 
+      {/* Optimized Horizontal Slide Suite Bar — All 25 modules in a smooth single-row slider */}
+      <nav aria-label="Suite Extensions" className="relative border-b border-white/8 bg-[#0D0B0E] px-4 lg:px-6">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-2.5 py-2 text-xs">
+          <button
+            type="button"
+            aria-label="Défiler vers la gauche"
+            onClick={() => slideSuiteBar('left')}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#140F12] text-[#C8B9C1] transition-colors hover:border-[#E11D64]/60 hover:text-white cursor-pointer"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+
+          <div
+            ref={suiteSliderRef}
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
+            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth min-w-0 flex-1 py-0.5"
+          >
+            {ALL_SUITE_NAV_ITEMS.filter(
+              (item) => !(builderConfig?.hiddenTabs || []).includes(item.id)
+            ).map((item) => {
+              const isActive =
+                item.id === 'readme' ? showReadMeBook : step === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest',
+                    });
+                    setShowAllModulesMenu(false);
+                    if (item.id === 'readme') {
+                      setShowReadMeBook(true);
+                    } else {
+                      setStep(item.id as FunnelStep);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className={`relative rounded-md px-3 py-1.5 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-[#E11D64]/15 text-white border border-[#E11D64]/60'
+                      : 'text-[#A896A0] hover:text-white hover:bg-white/[0.04] border border-transparent'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+
+            {(builderConfig?.customModules || []).map((mod) => {
+              const isActive = step === 'custom-module' && activeCustomModuleId === mod.id;
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest',
+                    });
+                    setShowAllModulesMenu(false);
+                    setActiveCustomModuleId(mod.id);
+                    setStep('custom-module');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className={`relative rounded-md px-3 py-1.5 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-[#E7C796]/15 text-[#E7C796] border border-[#E7C796]/60'
+                      : 'text-[#E7C796]/80 hover:text-[#E7C796] hover:bg-white/[0.04] border border-transparent'
+                  }`}
+                >
+                  + {mod.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-label="Défiler vers la droite"
+            onClick={() => slideSuiteBar('right')}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#140F12] text-[#C8B9C1] transition-colors hover:border-[#E11D64]/60 hover:text-white cursor-pointer"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+
+          <div className="flex items-center gap-2 shrink-0 pl-1 border-l border-white/10">
+            <button
+              type="button"
+              onClick={() => setShowAllModulesMenu((v) => !v)}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                showAllModulesMenu
+                  ? 'border-[#E11D64] bg-[#E11D64] text-white'
+                  : 'border-[#E7C796]/40 bg-[#1B1418] text-[#E7C796] hover:bg-[#E7C796]/15'
+              }`}
+            >
+              <LayoutGrid className="h-3 w-3" />
+              <span className="hidden sm:inline">Vue Catégories (25)</span>
+              <span className="sm:hidden">25</span>
+              <ChevronDown className={`h-3 w-3 transition-transform ${showAllModulesMenu ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {showAllModulesMenu && (
+          <div className="absolute left-0 right-0 top-full z-40 border-b border-white/12 bg-[#120E11]/98 backdrop-blur-lg shadow-2xl">
+            <div className="mx-auto max-w-[1360px] px-4 lg:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {SUITE_CATEGORIES.map((cat) => (
+                <div key={cat.title} className="space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#E7C796] border-b border-white/8 pb-1.5">
+                    {cat.title}
+                  </p>
+                  <div className="flex flex-col gap-1">
+                    {cat.items
+                      .filter((item) => item.id === 'admin' || !(builderConfig?.hiddenTabs || []).includes(item.id))
+                      .map((item) => {
+                        const active = item.id === 'readme' ? showReadMeBook : step === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setShowAllModulesMenu(false);
+                              if (item.id === 'readme') {
+                                setShowReadMeBook(true);
+                              } else {
+                                setStep(item.id as FunnelStep);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }
+                            }}
+                            className={`text-left rounded-md px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#E11D64] font-semibold text-white'
+                                : 'text-[#C8B9C1] hover:bg-white/6 hover:text-white'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </nav>
+
       {/* Main Workspace */}
-      <main className="mx-auto max-w-[1360px] px-6 py-8 lg:py-10">
+      <main className="mx-auto max-w-[1360px] px-4 lg:px-6 pt-8 pb-24 lg:pt-10">
+        <ErrorBoundary resetKey={step}>
+          <Suspense
+            fallback={
+              <div className="flex flex-col items-center justify-center py-24 gap-3 text-xs text-[#A896A0]">
+                <Loader2 className="h-6 w-6 animate-spin text-[#E11D64]" />
+                <span>Chargement du module HEYDERN...</span>
+              </div>
+            }
+          >
+        {step === 'category' && (
+          <StepCategorySelection
+            project={project}
+            onSelectCategory={(profile: BusinessCategoryProfile) => {
+              const nicheMap: Record<string, ProductBrief['niche']> = {
+                beauty: 'beaute',
+                model: 'mode',
+                food: 'food',
+                ecommerce: 'mode',
+                streamer: 'tech',
+                marketer: 'service',
+                realestate: 'maison',
+              };
+              updateProject((p) => ({
+                ...p,
+                businessProfile: profile,
+                format: profile.recommendedFormat || p.format,
+                themeId: profile.recommendedTheme || p.themeId,
+                brief: {
+                  ...p.brief,
+                  niche: nicheMap[profile.key] || 'service',
+                  keySpec: profile.title,
+                  keyPromise: profile.objective,
+                },
+                script: {
+                  ...p.script,
+                  hookTitle: profile.hookTemplates[0] || p.script.hookTitle,
+                },
+              }));
+              setStep('copilot');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSkip={() => {
+              setStep('copilot');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
         {step === 'copilot' && (
           <StepCopilotMaster
             project={project}
@@ -854,6 +1395,10 @@ export default function App() {
             onApplyAudioToEditor={(audioUrl) => {
               updateProject((p) => ({ ...p, audioSrc: audioUrl, includeAudio: true }));
               setStep('studio');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigate={(target) => {
+              setStep(target);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
@@ -979,13 +1524,28 @@ export default function App() {
         )}
 
         {step === 'pro-editor' && (
-          <StepProEditor
-            project={project}
-            onGoToPublish={() => {
-              setStep('publish');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <div>
+            <StepProEditor
+              project={project}
+              onChangeFormat={(fmt) => updateProject((p) => ({ ...p, format: fmt }))}
+              onGoToPublish={() => {
+                setStep('publish');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+            <VideoWorkflowStrip
+              project={project}
+              editorMode="pro-editor"
+              selectedProvider={selectedProvider}
+              hasExported={Boolean(exportStatus.lastUrl)}
+              onNavigate={(target) => {
+                setStep(target);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onTriggerExport={handleHeaderExport}
+              onLoadWorkflowRunToEditor={handleLoadWorkflowRunToEditor}
+            />
+          </div>
         )}
 
         {step === 'studio' && (
@@ -994,7 +1554,7 @@ export default function App() {
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-medium text-[#E7C796] mb-1.5">
-                  BOSS4LIFE AD MASTER V3.5 · Génération & Édition Vidéo Sans Limite (HD / 1080p / 4K · Usine en Lot)
+                  HEYDERN — AI Video, Streaming &amp; Business Studio · Génération &amp; Édition Vidéo Sans Limite (HD / 1080p / 4K · Usine en Lot)
                 </p>
                 <h1 className="font-display text-3xl sm:text-5xl font-semibold text-white tracking-tight text-balance">
                   Studio de création & montage illimité
@@ -1033,6 +1593,15 @@ export default function App() {
               <span className="text-xs font-semibold text-[#A896A0] px-1 mr-1">
                 Ajouter au montage :
               </span>
+
+              <button
+                type="button"
+                onClick={() => setShowAiAutoDirector(true)}
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-[#E11D64] via-purple-600 to-[#E7C796] px-4 text-xs font-bold text-white transition-all hover:brightness-110 shadow-lg shadow-[#E11D64]/25 ring-1 ring-white/20 cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="h-4 w-4 text-[#E7C796] animate-pulse" />
+                <span>🎬 Grand Réalisateur &amp; Scénariste IA (Tous Outils)</span>
+              </button>
 
               <button
                 type="button"
@@ -1088,9 +1657,27 @@ export default function App() {
               </button>
             </div>
 
+            {/* AGENT SPÉCIALISTE EN GÉNÉRATION ET MONTAGE VIDÉO */}
+            <VideoDirectorAgentPanel
+              project={project}
+              onUpdateProject={(patch) => updateProject((p) => ({ ...p, ...patch }))}
+              onOpenProEditor={() => setStep('pro-editor')}
+              onOpenFullDirectorModal={() => setShowAiAutoDirector(true)}
+            />
+
+            {/* Social Resolution & Safe Zones Bar (1-click platform sizing) */}
+            <div className="mb-5">
+              <SocialResolutionBar
+                format={project.format}
+                onChangeFormat={(fmt) => updateProject((p) => ({ ...p, format: fmt }))}
+                showSafeZones={showStudioSafeZones}
+                onToggleSafeZones={() => setShowStudioSafeZones((v) => !v)}
+              />
+            </div>
+
             {/* 2-Column Studio Stage & Inspector */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              <div className="lg:col-span-7">
+              <div className="lg:col-span-7 relative">
                 <VideoStage
                   ref={stageRef}
                   project={project}
@@ -1098,7 +1685,21 @@ export default function App() {
                     updateProject((p) => ({ ...p, includeAudio: !p.includeAudio }))
                   }
                   onExportStateChange={setExportStatus}
+                  onUpdateScript={(sc) => updateProject((p) => ({ ...p, script: sc }))}
                 />
+                {showStudioSafeZones && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-6 top-16 bottom-24 rounded-xl border-2 border-dashed border-emerald-400/75 flex items-start justify-between p-2"
+                  >
+                    <span className="rounded bg-emerald-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                      SAFE ZONE ({project.format})
+                    </span>
+                    <span className="rounded bg-black/70 px-2 py-0.5 font-mono text-[10px] text-[#E7C796]">
+                      UI TikTok / Reels / Shorts protégée
+                    </span>
+                  </div>
+                )}
               </div>
 
               <aside className="lg:col-span-5 rounded-xl bg-[#140F12] border border-white/8 p-6">
@@ -1525,6 +2126,20 @@ export default function App() {
               onPreviewVariant={handlePreviewVariant}
             />
 
+            {/* Live Active Video Workflow Pipeline right beneath Video Editor */}
+            <VideoWorkflowStrip
+              project={project}
+              editorMode="studio"
+              selectedProvider={selectedProvider}
+              hasExported={Boolean(exportStatus.lastUrl)}
+              onNavigate={(target) => {
+                setStep(target);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onTriggerExport={() => stageRef.current?.startExport()}
+              onLoadWorkflowRunToEditor={handleLoadWorkflowRunToEditor}
+            />
+
             {/* Embedded Full Master Suite Dock directly underneath the Video Editor */}
             <section className="mt-10 pt-8 border-t border-white/10 space-y-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1670,15 +2285,228 @@ export default function App() {
             }}
           />
         )}
+
+        {step === 'office' && <OfficeHubModule project={project} />}
+
+        {step === 'crm' && <CRMModule project={project} />}
+
+        {step === 'streaming' && (
+          <StreamingRecordingStudio
+            onSendRecordingToEditor={(videoUrl, target) => {
+              updateProject((p) => ({ ...p, videoSrc: videoUrl }));
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSendAudioToEditor={(audioUrl) => {
+              updateProject((p) => ({ ...p, audioSrc: audioUrl, includeAudio: true }));
+              setStep('studio');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigate={(target) => {
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'agents' && <AgentsModule project={project} />}
+
+        {step === 'skills' && <SkillsModule />}
+
+        {step === 'workflows-app' && (
+          <AppWorkflowsHub
+            project={project}
+            selectedProvider={selectedProvider}
+            onNavigate={(target) => {
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onLoadWorkflowRunToEditor={handleLoadWorkflowRunToEditor}
+          />
+        )}
+
+        {step === 'automation' && (
+          <AutomationModule
+            project={project}
+            onNavigate={(target) => {
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'pc-access' && (
+          <PcAccessModule onUseFileInEditor={handleUseWorkspaceFileInEditor} />
+        )}
+
+        {step === 'call-center' && <CallCenterModule project={project} />}
+
+        {step === 'websites' && <WebsitesModule />}
+
+        {step === 'business' && (
+          <BusinessOsModule
+            onActivateBusinessInApp={(biz) => {
+              updateProject((p) => ({
+                ...p,
+                name: biz.name,
+                brief: {
+                  ...p.brief,
+                  brandName: biz.name,
+                  productName: biz.offer || p.brief.productName,
+                  heroPrice: biz.pricing || p.brief.heroPrice,
+                  targetAudience: biz.targetAudience || p.brief.targetAudience,
+                  keySpec: biz.sector || p.brief.keySpec,
+                  contactValue: biz.websiteUrl || p.brief.contactValue,
+                },
+              }));
+            }}
+          />
+        )}
+
+        {step === 'dev-studio' && (
+          <DevStudioModule
+            onBuilderConfigChange={setBuilderConfig}
+            onOpenCustomModule={(moduleId) => {
+              setActiveCustomModuleId(moduleId);
+              setStep('custom-module');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenBackendAdmin={() => {
+              setStep('admin');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'admin' && (
+          <BackendAdminModule
+            builderConfig={builderConfig}
+            onBuilderConfigChange={setBuilderConfig}
+            onOpenCustomModule={(moduleId) => {
+              setActiveCustomModuleId(moduleId);
+              setStep('custom-module');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'custom-module' &&
+          builderConfig &&
+          (() => {
+            const activeMod =
+              builderConfig.customModules.find((m) => m.id === activeCustomModuleId) ||
+              builderConfig.customModules[0];
+            return activeMod ? (
+              <CustomBuilderModuleView
+                module={activeMod}
+                builderConfig={builderConfig}
+                project={project}
+                selectedProvider={selectedProvider}
+                onBuilderConfigChange={setBuilderConfig}
+                onOpenBuilderAdmin={() => {
+                  setStep('admin');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            ) : (
+              <div className="py-16 text-center text-xs text-[#A896A0]">
+                Module introuvable. Ouvrez Backend Admin pour en créer un.
+              </div>
+            );
+          })()}
+
+        {step === 'settings' && (
+          <SettingsModule
+            project={project}
+            onChangeLanguage={handleChangeLanguage}
+            onNavigate={(target) => {
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onRestoreProject={(restored) => {
+              setProjects((prev) => [restored, ...prev.filter((p) => p.id !== restored.id)]);
+              setActiveProjectId(restored.id);
+            }}
+          />
+        )}
+
+        {step === 'hr' && (
+          <HumanResourcesModule
+            onNavigate={(target) => {
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'clickup' && <ClickUpCloneModule />}
+
+        {step === 'ml-brain' && (
+          <PersonalMlBrainModule
+            onNavigate={(target) => {
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'account' && <AccountSyncModule project={project} />}
+
+        {step === 'gaming' && (
+          <GamingModule
+            project={project}
+            onNavigate={(target) => {
+              setStep(target);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'android-bridge' && (
+          <AndroidPhoneEmulatorModule
+            brief={project.brief}
+            onOpenStep={(target) => {
+              setStep(target as FunnelStep);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {step === 'finance-trading' && <FinanceTradingModule />}
+
+        {step === 'studio-3d' && <Studio3DModule brief={project.brief} />}
+        {step === 'pod' && <PodEmpireModule brief={project.brief} />}
+
+        {step === 'media-buying' && (
+          <MediaBuyingMarketIntelModule
+            brief={project.brief}
+            onStatus={(msg) => setProjectSaveNotice(msg)}
+          />
+        )}
+
+        {step === 'wa-sender-maps' && (
+          <WaSenderGoogleMapsModule
+            brief={project.brief}
+            onStatus={(msg) => setProjectSaveNotice(msg)}
+          />
+        )}
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
-      <footer className="border-t border-white/8 py-8 mt-8">
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-6 text-xs text-[#8F7D86]">
-          <span className="font-display text-base font-semibold tracking-wider text-white">
-            BOSS4LIFE AD MASTER V3.5
-          </span>
-          <span>
-            Vidéos Illimitées 4K · 6 Agents Spécialistes · 12 Dossiers Auto-Créés · 10 Réseaux · Web · EXE · APK
+      <footer className="border-t border-white/8 py-6 mt-8">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-4 lg:px-6 md:pr-56 text-xs text-[#8F7D86]">
+          <div className="flex flex-col">
+            <span className="font-display text-sm font-semibold tracking-wider text-white">
+              {builderConfig?.appName || 'HEYDERN'}
+            </span>
+            <span className="text-[11px] text-[#E7C796]">
+              AI Video, Streaming &amp; Business Studio
+            </span>
+          </div>
+          <span className="leading-relaxed">
+            {builderConfig?.tagline ||
+              'Vidéos Illimitées 4K · Media Buying IA · WA Sender & Google Maps · Finance & Trading · Studio 3D · Web · EXE · APK'}
           </span>
         </div>
       </footer>
@@ -1695,6 +2523,54 @@ export default function App() {
         open={showDistributionModal}
         onClose={() => setShowDistributionModal(false)}
       />
+
+      <AiAutoDirectorModal
+        isOpen={showAiAutoDirector}
+        onClose={() => setShowAiAutoDirector(false)}
+        project={project}
+        onApplyToProject={(updatedPatch, triggerExportNow, openProEditor) => {
+          updateProject((prev) => ({
+            ...prev,
+            ...updatedPatch,
+          }));
+          if (triggerExportNow) {
+            stageRef.current?.startExport();
+          }
+          if (openProEditor) {
+            setStep('pro-editor');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        }}
+      />
+      <Suspense fallback={null}>
+        <HeaderAccountLoginModal
+          open={showHeaderLoginModal}
+          onClose={() => setShowHeaderLoginModal(false)}
+          activeSession={activeUserSession}
+          onSessionChanged={setActiveUserSession}
+          projects={projects}
+          activeProjectId={activeProjectId}
+          currentStep={step}
+          onRestoreWorkspace={({ projects: restoredProjects, activeProjectId: restoredActiveId, activeStep }) => {
+            if (Array.isArray(restoredProjects) && restoredProjects.length > 0) {
+              setProjects(restoredProjects);
+              setActiveProjectId(restoredActiveId || restoredProjects[0].id);
+            }
+            if (activeStep) {
+              setStep(activeStep);
+            }
+          }}
+          onStatus={(msg) => setProjectSaveNotice(msg)}
+        />
+        <PcOneClickInstallerModal
+          isOpen={showPcInstallerModal}
+          onClose={() => setShowPcInstallerModal(false)}
+        />
+        <ReadMeBookModal
+          open={showReadMeBook}
+          onClose={() => setShowReadMeBook(false)}
+        />
+      </Suspense>
       <OfflineIndicator />
     </div>
   );

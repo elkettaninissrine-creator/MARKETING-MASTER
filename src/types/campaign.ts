@@ -1,4 +1,39 @@
-export type FunnelStep = 'copilot' | 'product' | 'api' | 'autopilot' | 'script' | 'studio' | 'pro-editor' | 'publish';
+export type FunnelStep =
+  | 'category'
+  | 'copilot'
+  | 'product'
+  | 'api'
+  | 'autopilot'
+  | 'workflows-app'
+  | 'script'
+  | 'studio'
+  | 'pro-editor'
+  | 'publish'
+  | 'office'
+  | 'crm'
+  | 'streaming'
+  | 'agents'
+  | 'skills'
+  | 'automation'
+  | 'pc-access'
+  | 'call-center'
+  | 'websites'
+  | 'business'
+  | 'dev-studio'
+  | 'hr'
+  | 'clickup'
+  | 'ml-brain'
+  | 'gaming'
+  | 'android-bridge'
+  | 'finance-trading'
+  | 'studio-3d'
+  | 'pod'
+  | 'media-buying'
+  | 'wa-sender-maps'
+  | 'account'
+  | 'admin'
+  | 'settings'
+  | 'custom-module';
 
 export type AdFormat = '9:16' | '4:5' | '1:1' | '16:9';
 export type AdLanguage = 'darija' | 'french' | 'bilingual' | 'english';
@@ -25,6 +60,7 @@ export interface MediaVariant {
   swatchSecondary?: string;
   src: string;
   included: boolean;
+  isHero?: boolean;
 }
 
 export interface ProductBrief {
@@ -81,10 +117,33 @@ export interface SceneSegment {
   end: number;
 }
 
+export interface BusinessCategoryProfile {
+  key: string;
+  title: string;
+  objective: string;
+  marketingTone: string;
+  recommendedFormat: AdFormat;
+  recommendedTheme: AdThemeId;
+  recommendedPlatforms: string[];
+  hookTemplates: string[];
+  copilotDirective: string;
+  crmFocus: string;
+  // Dimensions de Style & Personnalisation avancée 2027
+  styleVibe?: string;
+  targetAudience?: string;
+  editingPacing?: AdPacing;
+  automationLevel?: 'auto' | 'hybrid' | 'pro';
+  accentColor?: string;
+  voiceStyle?: string;
+  socialPriority?: string;
+  selectedPersonaLabel?: string;
+}
+
 export interface CampaignProject {
   id: string;
   name: string;
   updatedAt: number;
+  businessProfile?: BusinessCategoryProfile;
   brief: ProductBrief;
   script: AdScriptCopy;
   language: AdLanguage;
@@ -113,4 +172,27 @@ export interface PlatformPost {
   actionUrl?: string;
   actionLabel?: string;
   dir: 'rtl' | 'ltr';
+}
+
+export interface CustomAppModule {
+  id: string;
+  label: string;
+  kind: 'ai-tool' | 'checklist' | 'notes' | 'embed';
+  description: string;
+  systemPrompt?: string;
+  items?: Array<{ id: string; text: string; done: boolean }>;
+  content?: string;
+  url?: string;
+  createdAt?: string;
+}
+
+export interface AppBuilderConfig {
+  appName: string;
+  tagline: string;
+  accentColor: string;
+  goldColor: string;
+  announcementBanner: string;
+  hiddenTabs: string[];
+  customModules: CustomAppModule[];
+  updatedAt?: string;
 }

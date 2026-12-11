@@ -1,0 +1,73 @@
+[
+  {
+    "id": "hr-conf-1",
+    "fullName": "Salma Benali",
+    "role": "Confirmatrice",
+    "department": "Call Center",
+    "email": "salma@boss4life.local",
+    "phone": "+212 6 00 11 22 33",
+    "shift": "09:00 - 18:00",
+    "status": "active",
+    "dailyTarget": 35,
+    "confirmedCount": 28,
+    "callsHandled": 46,
+    "tasksCompleted": 12,
+    "baseSalary": 4500,
+    "bonusPerConfirmation": 10,
+    "permissions": [
+      "call-center",
+      "crm",
+      "clickup"
+    ],
+    "onboardingSteps": [
+      {
+        "label": "Accès scripts Call Center",
+        "done": true
+      },
+      {
+        "label": "Formation objections COD",
+        "done": true
+      },
+      {
+        "label": "Connexion WhatsApp & CRM",
+        "done": true
+      }
+    ],
+    "createdAt": "2026-12-10T14:35:25.841Z"
+  },
+  {
+    "id": "hr-mgr-1",
+    "fullName": "Karim El Fassi",
+    "role": "Manager",
+    "department": "Direction",
+    "email": "karim@boss4life.local",
+    "phone": "+212 6 00 44 55 66",
+    "shift": "08:30 - 19:00",
+    "status": "active",
+    "dailyTarget": 15,
+    "confirmedCount": 14,
+    "callsHandled": 22,
+    "tasksCompleted": 34,
+    "baseSalary": 9000,
+    "bonusPerConfirmation": 15,
+    "permissions": [
+      "call-center",
+      "crm",
+      "clickup",
+      "hr",
+      "publish",
+      "business"
+    ],
+    "onboardingSteps": [
+      {
+        "label": "Validation KPIs hebdomadaires",
+        "done": true
+      },
+      {
+        "label": "Supervision Confirmatrices & IA",
+        "done": true
+      }
+    ],
+    "createdAt": "2026-12-10T14:35:25.841Z"
+  }
+]

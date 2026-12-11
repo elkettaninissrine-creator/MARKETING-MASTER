@@ -1,0 +1,242 @@
+[
+  {
+    "id": "hook-3s",
+    "name": "Hook Viral 0-3s",
+    "category": "Copywriting",
+    "description": "Génère 5 accroches pattern-interrupt optimisées rétention TikTok/Reels.",
+    "promptSnippet": "Commence toujours par un hook visuel et verbal percutant de moins de 3 secondes.",
+    "active": true
+  },
+  {
+    "id": "direct-offer",
+    "name": "Offre Directe Irrésistible",
+    "category": "Marketing",
+    "description": "Structure Prix + Garantie + Urgence + Preuve Sociale pour Meta/TikTok Ads.",
+    "promptSnippet": "Intègre une offre claire, un bonus exclusif, une preuve sociale et un CTA urgent.",
+    "active": true
+  },
+  {
+    "id": "streamer-clip",
+    "name": "Découpage Highlights Streamer",
+    "category": "Streaming",
+    "description": "Repère les moments forts Twitch/Kick/YouTube et prépare sous-titres dynamiques.",
+    "promptSnippet": "Structure le script en format Highlight Gaming / Live avec rythme rapide et zoom sur réactions.",
+    "active": true
+  },
+  {
+    "id": "model-lookbook",
+    "name": "Direction Artistique Model / Editorial",
+    "category": "Custom",
+    "description": "Crée des séquences lookbook luxe, transitions douces et pitches sponsoring marques.",
+    "promptSnippet": "Adopte une esthétique éditoriale haut de gamme avec cadrages mode 4:5 et 9:16.",
+    "active": true
+  },
+  {
+    "id": "auto-reframe",
+    "name": "Auto-Reframe 9:16 & Safe Zones",
+    "category": "Montage",
+    "description": "Adapte automatiquement les textes et cadrages aux zones sûres TikTok/Reels/Shorts.",
+    "promptSnippet": "Respecte les zones sûres verticales 9:16 (marge haute 12%, marge basse 20%).",
+    "active": true
+  },
+  {
+    "id": "color-grading",
+    "name": "LUTs Cinématiques & Motion Blur",
+    "category": "Montage",
+    "description": "Applique étalonnage Teal & Orange / Noir & Or, Speed Ramp et transitions Glitch.",
+    "promptSnippet": "Recommande des transitions cinématiques et LUTs cohérents avec l’identité visuelle.",
+    "active": true
+  },
+  {
+    "id": "crm-sync",
+    "name": "Sync Google Sheets / Excel / CRM",
+    "category": "Bureautique",
+    "description": "Structure les leads, budgets et KPIs en colonnes exploitables Google Sheets & .xlsx.",
+    "promptSnippet": "Formate les données de suivi en colonnes claires prêtes pour Excel et Google Sheets.",
+    "active": true
+  },
+  {
+    "id": "audit-campaign",
+    "name": "Audit Campagne & ROAS",
+    "category": "Marketing",
+    "description": "Diagnostique CTR, CPA, Hook Rate et propose 3 tests A/B immédiats.",
+    "promptSnippet": "Analyse la performance publicitaire (Hook Rate, Hold Rate, CTR, ROAS) et propose 3 itérations A/B.",
+    "active": true
+  },
+  {
+    "id": "darija-fr-copy",
+    "name": "Copywriting Darija / FR Haute Conversion",
+    "category": "Copywriting",
+    "description": "Scripts naturels mêlant Darija marocaine authentique et Français marketing direct.",
+    "promptSnippet": "Adapte le vocabulaire au parler naturel Darija/FR local avec phrases courtes, rythme oral et bénéfice concret.",
+    "active": true
+  },
+  {
+    "id": "ugc-storytelling",
+    "name": "Storytelling UGC & Preuve Sociale",
+    "category": "Copywriting",
+    "description": "Structure Problème -> Découverte -> Transformation -> Avis clients pour vidéos UGC.",
+    "promptSnippet": "Utilise la structure UGC authentique : problème vécu, démonstration visuelle, résultat chiffré et preuve sociale.",
+    "active": true
+  },
+  {
+    "id": "dynamic-cuts",
+    "name": "Montage Rythmé 1.8s & B-Roll Sync",
+    "category": "Montage",
+    "description": "Cadence les coupes toutes les 1,5 à 2 secondes pour maximiser le Hold Rate vidéo.",
+    "promptSnippet": "Impose un changement visuel (zoom, B-roll, texte pop ou transition) toutes les 1,8 secondes maximum.",
+    "active": true
+  },
+  {
+    "id": "elevenlabs-pro",
+    "name": "Narration ElevenLabs Pro (Voix Signature)",
+    "category": "Voix IA",
+    "description": "Optimise la ponctuation, les pauses respiratoires et l’intonation pour la voix ElevenLabs ukQHnED2bxj4q088aPco.",
+    "promptSnippet": "Formate le texte voix-off avec pauses naturelles (...), emphase sur les prix/bénéfices et phrases rythmées pour ElevenLabs.",
+    "active": true
+  },
+  {
+    "id": "voice-clone-darija",
+    "name": "Clonage Vocal Darija & Multi-Accents",
+    "category": "Voix IA",
+    "description": "Prépare des scripts phonétiquement fluides pour le clonage vocal Gemini TTS et ElevenLabs.",
+    "promptSnippet": "Écris un texte parlé fluide sans sigles complexes, optimisé pour la prononciation naturelle FR/Darija/AR/EN.",
+    "active": true
+  },
+  {
+    "id": "karaoke-ass-sync",
+    "name": "Sync Voix-Off & Sous-Titres Karaoké (.ASS)",
+    "category": "Voix IA",
+    "description": "Découpe la voix-off en blocs de 3 à 4 mots synchronisés pour sous-titres karaoké dynamiques.",
+    "promptSnippet": "Segmente chaque phrase voix-off en groupes courts de 3 à 4 mots à fort impact visuel pour export .ASS.",
+    "active": true
+  },
+  {
+    "id": "live-overlay-hud",
+    "name": "Overlays HUD Streamer & Alertes Live",
+    "category": "Streaming",
+    "description": "Conçoit les bandeaux Lower-Third, compteurs subgoals et annonces de planning live.",
+    "promptSnippet": "Propose des overlays visuels lisibles (HUD néon, planning hebdo, CTA follow/sub) adaptés 16:9 et 9:16.",
+    "active": true
+  },
+  {
+    "id": "rtmp-multistream",
+    "name": "Relais RTMP Multi-Plateformes & OBS",
+    "category": "Streaming",
+    "description": "Configure les bitrates optimaux 1080p60 et scènes PiP pour Twitch, YouTube, TikTok & Kick.",
+    "promptSnippet": "Recommande les paramètres encodeur x264/NVENC, bitrate 4500-6000 kbps et scènes PiP sans latence.",
+    "active": true
+  },
+  {
+    "id": "multi-social-seo",
+    "name": "Distribution 10 Réseaux & Hashtags SEO",
+    "category": "Marketing",
+    "description": "Adapte légendes, mots-clés et hashtags pour TikTok, IG, FB, YT Shorts, LinkedIn et WhatsApp.",
+    "promptSnippet": "Génère des légendes natives par plateforme avec mots-clés SEO, 5 hashtags ciblés et CTA spécifique.",
+    "active": true
+  },
+  {
+    "id": "whatsapp-closing",
+    "name": "Closing WhatsApp & Relance J+1 / J+3",
+    "category": "CRM",
+    "description": "Séquences de réponses rapides WhatsApp pour convertir les leads entrants en commandes.",
+    "promptSnippet": "Rédige des messages courts, chaleureux et orientés closing WhatsApp avec réponse aux objections prix/livraison.",
+    "active": true
+  },
+  {
+    "id": "lead-scoring",
+    "name": "Qualification Leads & Pipeline Kanban",
+    "category": "CRM",
+    "description": "Classe automatiquement les prospects (Chaud/Tiède/Froid) et suggère la prochaine action.",
+    "promptSnippet": "Évalue l’intention d’achat du prospect, propose le statut Kanban optimal et une action de suivi datée.",
+    "active": true
+  },
+  {
+    "id": "proposal-docx",
+    "name": "Proposition Commerciale Word (.docx)",
+    "category": "CRM",
+    "description": "Structure des devis et propositions B2B/Influence prêtes à exporter en Word (.docx).",
+    "promptSnippet": "Structure une proposition professionnelle : contexte client, livrables détaillés, budget, planning et validation.",
+    "active": true
+  },
+  {
+    "id": "docs-brief-architect",
+    "name": "Architecte Briefs Google Docs / Word",
+    "category": "Bureautique",
+    "description": "Transforme une idée brute en cahier des charges complet exportable en Google Docs ou .docx.",
+    "promptSnippet": "Organise le document avec titres hiérarchisés, résumé exécutif, scripts, livrables et checklist validation.",
+    "active": true
+  },
+  {
+    "id": "drive-12-folders",
+    "name": "Organisation Google Drive & 12 Dossiers",
+    "category": "Bureautique",
+    "description": "Convention de nommage et classement automatique dans les 12 dossiers studio-workspace.",
+    "promptSnippet": "Applique une convention de nommage propre (DATE_PROJET_FORMAT_VERSION) alignée sur les 12 dossiers workspace.",
+    "active": true
+  },
+  {
+    "id": "brand-sponsor-pitch",
+    "name": "Pitch Sponsoring & Media Kit Créateur",
+    "category": "Custom",
+    "description": "Rédige des emails et decks sponsoring pour monétiser audience Streamer, Model ou YouTuber.",
+    "promptSnippet": "Mets en avant audience, taux d’engagement, formats intégrables et retour sur investissement pour les sponsors.",
+    "active": true
+  },
+  {
+    "id": "n8n-architect",
+    "name": "Architecte Workflows n8n & Automatisation",
+    "category": "Custom",
+    "description": "Conçoit des chaînes automatisées de bout en bout (Triggers, IA, Audio, Export, Webhooks).",
+    "promptSnippet": "Décompose l’automatisation en nœuds n8n clairs : déclencheur, traitement IA, stockage dossier et webhook.",
+    "active": true
+  },
+  {
+    "id": "b2b-b2c-omnichannel-prospecting",
+    "name": "Prospection Omnicanale B2B & B2C (Maps + Web + Social)",
+    "category": "Marketing",
+    "description": "Ciblage précis de décideurs B2B et acheteurs B2C sur Google Maps, Web Search et réseaux sociaux.",
+    "promptSnippet": "Segmente clairement les leads B2B vs B2C, extrais leurs canaux directs (WhatsApp, tel, email, IG/TikTok/LinkedIn) et adapte l’angle d’approche.",
+    "active": true
+  },
+  {
+    "id": "wa-bulk-multimedia-closer",
+    "name": "WA Sender Bulk Multimédia (Vidéo + Audio + Image)",
+    "category": "CRM",
+    "description": "Envoi séquencé anti-ban WhatsApp intégrant vidéo 9:16, note vocale IA et visuel produit.",
+    "promptSnippet": "Rédige un message court et humain optimisé pour accompagner une vidéo démo 9:16, une note vocale ou un visuel produit sans déclencher les filtres spam.",
+    "active": true
+  },
+  {
+    "id": "maps-web-contact-extractor",
+    "name": "Extraction Contacts Web, Maps & Filtre Numéros WhatsApp",
+    "category": "CRM",
+    "description": "Nettoie, normalise au format E.164, extrait emails/téléphones/liens wa.me et exporte en Google Contacts CSV.",
+    "promptSnippet": "Vérifie la validité E.164 des numéros WhatsApp, élimine les doublons et structure les contacts pour import CRM et Google Contacts.",
+    "active": true
+  },
+  {
+    "id": "wa-antiban-warmer-groups",
+    "name": "WhatsApp Anti-Ban Warmer & Croissance Groupes",
+    "category": "Marketing",
+    "description": "Planifie la montée en charge progressive (Warm-Up) et la prospection ciblée dans les groupes WhatsApp.",
+    "promptSnippet": "Applique des délais aléatoires 8-18s, spintax naturel et seuils quotidiens progressifs pour protéger la réputation du numéro WhatsApp.",
+    "active": true
+  },
+  {
+    "id": "quant-smc-binance-kucoin",
+    "name": "Analyse Quant SMC & Signaux Binance / KuCoin / MT5",
+    "category": "Custom",
+    "description": "Détecte Order Blocks, cassures de structure, divergences RSI/MACD et EMA 20/50 sur flux Binance & KuCoin.",
+    "promptSnippet": "Analyse la structure de marché, confirme le momentum EMA20/50 + RSI(14) et fournis Entrée, SL strict, TP1, TP2 et ratio R:R >= 2.2.",
+    "active": true
+  },
+  {
+    "id": "algo-risk-position-manager",
+    "name": "Gestionnaire de Risque & Exécution Trading Automatisée",
+    "category": "Custom",
+    "description": "Calcule automatiquement la taille de lot selon le risque % (1R), gère le levier et le journal Excel.",
+    "promptSnippet": "Ne dépasse jamais le risque max par trade, vérifie la liquidité Binance/KuCoin et journalise chaque ordre avec Stop-Loss obligatoire.",
+    "active": true
+  }
+]

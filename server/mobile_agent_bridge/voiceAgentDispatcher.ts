@@ -119,7 +119,7 @@ export async function dispatchMobileAgentMessage(
 
   // 2. Strict whitelist enforcement — block any unauthorized sender immediately
   if (!isSenderAuthorized(payload.channel, payload.senderId)) {
-    const blockedMsg = `Accès refusé : expéditeur non autorisé. Envoyez /pair <CODE> depuis votre téléphone avec le code affiché dans BOSS4LIFE AD MASTER V3.5.`;
+    const blockedMsg = `Accès refusé : expéditeur non autorisé. Envoyez /pair <CODE> depuis votre téléphone avec le code affiché dans HEYDERN.`;
     appendBridgeLog({
       channel: payload.channel,
       senderId: payload.senderId,
@@ -141,7 +141,7 @@ export async function dispatchMobileAgentMessage(
 
   // 3. Built-in quick control commands (`/status`, `/stop`, `/start`)
   if (/^\/status$/i.test(rawText)) {
-    const statusText = `BOSS4LIFE AD MASTER V3.5 Actif · Telegram: ${cfg.telegramEnabled ? 'ON' : 'OFF'} · WhatsApp: ${
+    const statusText = `HEYDERN Actif · Telegram: ${cfg.telegramEnabled ? 'ON' : 'OFF'} · WhatsApp: ${
       cfg.whatsappEnabled ? 'ON' : 'OFF'
     } · Voix: ${
       cfg.voiceEngine === 'elevenlabs'
@@ -185,7 +185,7 @@ export async function dispatchMobileAgentMessage(
 
   if (/^\/start$/i.test(rawText)) {
     pausedSenders.delete(hKey);
-    const startMsg = 'Agent BOSS4LIFE AD MASTER V3.5 prêt ! Envoyez un message texte ou une note vocale (FR / Darija / EN) et j’exécute immédiatement.';
+    const startMsg = 'Agent HEYDERN prêt ! Envoyez un message texte ou une note vocale (FR / Darija / EN) et j’exécute immédiatement.';
     appendBridgeLog({
       channel: payload.channel,
       senderId: payload.senderId,

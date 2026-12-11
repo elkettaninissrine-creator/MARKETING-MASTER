@@ -1,6 +1,6 @@
 {
-  "name": "AdFlow Studio — Video Ad Funnel",
-  "description": "Studio publicitaire universel multi-produits et multi-plateformes : de l'idée et du script au montage vidéo exportable et au kit de publication.",
+  "name": "HEYDERN v1",
+  "description": "HEYDERN v1 — AI Video, Streaming & Business Studio : générez et éditez des vidéos publicitaires sans limite avec Super-Agents IA, FilmCraft-Lite, Studio Live, CRM, Media Buying, WA Sender & Google Maps.",
   "requestFramePermissions": ["camera", "microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

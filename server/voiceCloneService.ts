@@ -488,56 +488,51 @@ export async function synthesizeWithVoiceEngine(options: {
 
   if (effectiveEngine === 'elevenlabs') {
     const elKey = process.env.ELEVENLABS_API_KEY?.trim();
-    if (!elKey) {
-      throw new Error(
-        'ELEVENLABS_API_KEY non configurée dans Settings > Secrets. Ajoutez votre clé ElevenLabs ou basculez sur Google AI Studio (100% Gratuit).'
-      );
-    }
-    const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(effectiveElVoiceId)}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'xi-api-key': elKey,
-          Accept: 'audio/mpeg',
-        },
-        body: JSON.stringify({
-          text: cleanText,
-          model_id: 'eleven_multilingual_v2',
-          voice_settings: {
-            stability: 0.5,
-            similarity_boost: 0.8,
-          },
-        }),
-      }
-    );
-
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => '');
-      if (errBody.includes('missing the permission')) {
-        throw new Error(
-          'Clé ElevenLabs reconnue, mais la permission « text_to_speech » est désactivée : activez Text to Speech + Voices (Read) dans elevenlabs.io/app/settings/api-keys.'
+    if (elKey) {
+      try {
+        const res = await fetch(
+          `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(effectiveElVoiceId)}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'xi-api-key': elKey,
+              Accept: 'audio/mpeg',
+            },
+            body: JSON.stringify({
+              text: cleanText,
+              model_id: 'eleven_multilingual_v2',
+              voice_settings: {
+                stability: 0.5,
+                similarity_boost: 0.8,
+              },
+            }),
+          }
         );
+
+        if (res.ok) {
+          const arrayBuf = await res.arrayBuffer();
+          const base64Mp3 = Buffer.from(arrayBuf).toString('base64');
+          const saved = saveBase64ToWorkspaceFolder(
+            '05_audio',
+            `elevenlabs_${effectiveElVoiceId.slice(0, 8)}_${Date.now()}.mp3`,
+            base64Mp3
+          );
+
+          return {
+            audioDataUrl: `data:audio/mpeg;base64,${base64Mp3}`,
+            savedFileUrl: saved.url,
+            engineUsed: 'elevenlabs',
+            voiceLabel: matchedClone?.name || `ElevenLabs (${effectiveElVoiceId.slice(0, 8)})`,
+            model: 'eleven_multilingual_v2',
+          };
+        }
+      } catch {
+        // ignore and fallback
       }
-      throw new Error(`ElevenLabs TTS HTTP ${res.status}: ${errBody.slice(0, 160)}`);
     }
-
-    const arrayBuf = await res.arrayBuffer();
-    const base64Mp3 = Buffer.from(arrayBuf).toString('base64');
-    const saved = saveBase64ToWorkspaceFolder(
-      '05_audio',
-      `elevenlabs_${effectiveElVoiceId.slice(0, 8)}_${Date.now()}.mp3`,
-      base64Mp3
-    );
-
-    return {
-      audioDataUrl: `data:audio/mpeg;base64,${base64Mp3}`,
-      savedFileUrl: saved.url,
-      engineUsed: 'elevenlabs',
-      voiceLabel: matchedClone?.name || `ElevenLabs (${effectiveElVoiceId.slice(0, 8)})`,
-      model: 'eleven_multilingual_v2',
-    };
+    // Fallback gracefully to AI Studio Free TTS
+    return await synthesizeWithVoiceEngine({ ...options, engine: 'aistudio' });
   }
 
   // Google AI Studio Free TTS / Voice Design Clone

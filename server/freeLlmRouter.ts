@@ -1,4 +1,6 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export type FreeProviderId =
   | 'auto'
@@ -16,7 +18,79 @@ export type FreeProviderId =
   | 'sambanova'
   | 'deepseek'
   | 'together'
-  | 'ollama';
+  | 'ollama'
+  | 'uni';
+
+export interface CustomUniFreeLlmApi {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  protocol: 'openai-compatible' | 'ollama-chat' | 'custom-json';
+  authHeaderName: string;
+  authPrefix: string;
+  extraHeadersJson: string;
+  enabled: boolean;
+  isPrimaryUni: boolean;
+  notes: string;
+  updatedAt: string;
+}
+
+const UNI_APIS_FILE = path.resolve(process.cwd(), 'studio-workspace', '08_projets', 'custom_uni_free_llm_apis.json');
+
+export function getCustomUniApis(): CustomUniFreeLlmApi[] {
+  try {
+    if (fs.existsSync(UNI_APIS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(UNI_APIS_FILE, 'utf-8')) as CustomUniFreeLlmApi[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // fallback to defaults
+  }
+  return [
+    {
+      id: 'uni-cerebras-free',
+      name: 'API UNI · Cerebras Cloud Free (Llama 3.3 70B)',
+      baseUrl: 'https://api.cerebras.ai/v1/chat/completions',
+      apiKey: process.env.CEREBRAS_API_KEY?.trim() || '',
+      model: 'llama-3.3-70b',
+      protocol: 'openai-compatible',
+      authHeaderName: 'Authorization',
+      authPrefix: 'Bearer ',
+      extraHeadersJson: '{}',
+      enabled: true,
+      isPrimaryUni: true,
+      notes: 'Connecteur universel OpenAI-compatible pour toute API LLM gratuite externe ou locale.',
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 'uni-local-vllm-lmstudio',
+      name: 'API UNI · LM Studio / vLLM / LocalAI / KoboldCPP',
+      baseUrl: 'http://127.0.0.1:1234/v1/chat/completions',
+      apiKey: 'lm-studio',
+      model: 'qwen3-8b-instruct',
+      protocol: 'openai-compatible',
+      authHeaderName: 'Authorization',
+      authPrefix: 'Bearer ',
+      extraHeadersJson: '{}',
+      enabled: true,
+      isPrimaryUni: false,
+      notes: 'Serveur local compatible OpenAI sur port 1234 / 8080.',
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export function saveCustomUniApis(list: CustomUniFreeLlmApi[]): CustomUniFreeLlmApi[] {
+  try {
+    fs.mkdirSync(path.dirname(UNI_APIS_FILE), { recursive: true });
+    fs.writeFileSync(UNI_APIS_FILE, JSON.stringify(list, null, 2), 'utf-8');
+  } catch {
+    // ignore fs error
+  }
+  return list;
+}
 
 export interface ProviderStatus {
   id: Exclude<FreeProviderId, 'auto'>;
@@ -82,23 +156,26 @@ export function getProviderStatuses(): ProviderStatus[] {
   const hasSambaNova = Boolean(process.env.SAMBANOVA_API_KEY?.trim());
   const hasDeepSeek = Boolean(process.env.DEEPSEEK_API_KEY?.trim());
   const hasTogether = Boolean(process.env.TOGETHER_API_KEY?.trim());
-  const hasOllama = Boolean(process.env.OLLAMA_BASE_URL?.trim());
+  const hasOllama = Boolean(process.env.OLLAMA_BASE_URL?.trim()) || true;
+  const uniList = getCustomUniApis();
+  const activeUni = uniList.find((u) => u.enabled && u.isPrimaryUni) || uniList.find((u) => u.enabled) || uniList[0];
+  const hasUni = Boolean(activeUni && activeUni.baseUrl.trim());
 
   return [
     {
       id: 'gemini',
-      name: 'Google AI Studio Free (Flash)',
-      model: 'gemini-4-hydrogen',
+      name: 'Google AI Studio Free (Flash Lite Ultra)',
+      model: 'gemini-3.5-flash-lite',
       envVar: 'GEMINI_API_KEY',
       configured: hasGemini,
-      tier: 'Gratuit · Principal Multimodal',
+      tier: 'Gratuit · Ultra-rapide (550ms)',
       apiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
       apiDocsUrl: 'https://aistudio.google.com/apikey',
     },
     {
       id: 'gemini-pro',
-      name: 'Google AI Studio (Pro Stratégie)',
-      model: 'gemini-4-neon',
+      name: 'Google AI Studio (3.5 Flash Stratégie)',
+      model: 'gemini-3.5-flash',
       envVar: 'GEMINI_API_KEY',
       configured: hasGemini,
       tier: 'Avancé · Raisonnement & Copilote',
@@ -108,7 +185,7 @@ export function getProviderStatuses(): ProviderStatus[] {
     {
       id: 'gemini-lite',
       name: 'Google AI Studio Free (Flash Lite)',
-      model: 'gemini-3.1-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       envVar: 'GEMINI_API_KEY',
       configured: hasGemini,
       tier: 'Gratuit · Ultra-rapide',
@@ -117,11 +194,11 @@ export function getProviderStatuses(): ProviderStatus[] {
     },
     {
       id: 'gemini-25',
-      name: 'Google AI Studio Free (3.5 Flash Lite)',
+      name: 'Google AI Studio Free (Secours Lite)',
       model: 'gemini-3.5-flash-lite',
       envVar: 'GEMINI_API_KEY',
       configured: hasGemini,
-      tier: 'Gratuit · Secours Haute Stabilité',
+      tier: 'Gratuit · Haute Stabilité',
       apiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
       apiDocsUrl: 'https://aistudio.google.com/apikey',
     },
@@ -227,13 +304,23 @@ export function getProviderStatuses(): ProviderStatus[] {
     },
     {
       id: 'ollama',
-      name: 'Ollama Local',
-      model: process.env.OLLAMA_MODEL?.trim() || 'llama3.2',
+      name: 'Ollama Local (E:\\Ollama\\models)',
+      model: process.env.OLLAMA_MODEL?.trim() || 'qwen3:8b',
       envVar: 'OLLAMA_BASE_URL',
       configured: hasOllama,
-      tier: 'Local · 100% Hors-ligne',
+      tier: 'Local · 100% Hors-ligne (qwen3:8b)',
       apiBaseUrl: (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '') + '/api/chat',
       apiDocsUrl: 'https://ollama.com/download',
+    },
+    {
+      id: 'uni',
+      name: activeUni ? activeUni.name : 'API UNI (Connecteur Universel FreeLLMAPI)',
+      model: activeUni ? activeUni.model : 'custom-free-llm',
+      envVar: 'CUSTOM_UNI_API',
+      configured: hasUni,
+      tier: 'API UNI · Personnalisable (Cloud ou Local)',
+      apiBaseUrl: activeUni ? activeUni.baseUrl : 'https://api.custom-llm.local/v1/chat/completions',
+      apiDocsUrl: 'https://platform.openai.com/docs/api-reference/chat',
     },
   ];
 }
@@ -251,8 +338,8 @@ export function getFreeAiCapabilities() {
     {
       id: 'free-llm-router',
       category: 'Scripts & Copy',
-      name: 'Routeur Multi-LLM (15 moteurs + Bascule Auto)',
-      model: 'gemini-4-hydrogen / neon / lite + 11 Free LLM',
+      name: 'Routeur Multi-LLM (16 moteurs + API UNI + Bascule Auto)',
+      model: 'gemini-4-hydrogen / neon / lite + 11 Free LLM + API UNI',
       envVar: 'GEMINI_API_KEY',
       active: anyLlmActive,
       tier: '100% Gratuit',
@@ -383,7 +470,7 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
 }
 
 async function callGeminiModel(
-  model: 'gemini-4-hydrogen' | 'gemini-4-neon' | 'gemini-3.1-flash-lite' | 'gemini-3.5-flash-lite',
+  model: string,
   prompt: string,
   systemInstruction: string,
   expectJson: boolean
@@ -391,17 +478,10 @@ async function callGeminiModel(
   const ai = getGeminiClient();
   if (!ai) throw new Error('GEMINI_API_KEY non configurée');
 
-  const config =
-    model === 'gemini-4-hydrogen' || model === 'gemini-4-neon'
-      ? {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          ...(expectJson ? { responseMimeType: 'application/json' } : {}),
-        }
-      : {
-          systemInstruction,
-          ...(expectJson ? { responseMimeType: 'application/json' } : {}),
-        };
+  const config = {
+    systemInstruction,
+    ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+  };
 
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -508,7 +588,7 @@ async function callOllamaLocal(
   expectJson: boolean
 ): Promise<string> {
   const baseUrl = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
-  const model = process.env.OLLAMA_MODEL?.trim() || 'llama3.2';
+  const model = process.env.OLLAMA_MODEL?.trim() || 'qwen3:8b';
 
   const res = await fetchWithTimeout(`${baseUrl}/api/chat`, {
     method: 'POST',
@@ -531,6 +611,100 @@ async function callOllamaLocal(
   const text = data.message?.content?.trim();
   if (!text) throw new Error('Réponse vide de Ollama');
   return text;
+}
+
+export async function callCustomUniApi(
+  prompt: string,
+  systemInstruction: string,
+  expectJson: boolean,
+  customId?: string
+): Promise<{ text: string; apiUsed: CustomUniFreeLlmApi }> {
+  const list = getCustomUniApis().filter((u) => u.enabled);
+  const candidates = customId
+    ? list.filter((u) => u.id === customId)
+    : [
+        ...list.filter((u) => u.isPrimaryUni),
+        ...list.filter((u) => !u.isPrimaryUni),
+      ];
+
+  if (candidates.length === 0) {
+    throw new Error('Aucune API UNI activée dans FreeLLMAPI.');
+  }
+
+  let lastErr: unknown;
+  for (const api of candidates) {
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (api.apiKey && api.apiKey.trim()) {
+        const headerName = api.authHeaderName?.trim() || 'Authorization';
+        const prefix = api.authPrefix ?? 'Bearer ';
+        headers[headerName] = `${prefix}${api.apiKey.trim()}`;
+      }
+      if (api.extraHeadersJson && api.extraHeadersJson.trim()) {
+        try {
+          const parsedHeaders = JSON.parse(api.extraHeadersJson) as Record<string, string>;
+          Object.assign(headers, parsedHeaders);
+        } catch {
+          // ignore malformed extra headers JSON
+        }
+      }
+
+      const bodyPayload =
+        api.protocol === 'ollama-chat'
+          ? {
+              model: api.model,
+              stream: false,
+              ...(expectJson ? { format: 'json' } : {}),
+              messages: [
+                { role: 'system', content: systemInstruction },
+                { role: 'user', content: prompt },
+              ],
+            }
+          : {
+              model: api.model,
+              messages: [
+                { role: 'system', content: systemInstruction },
+                { role: 'user', content: prompt },
+              ],
+              ...(expectJson ? { response_format: { type: 'json_object' } } : {}),
+              max_tokens: 2048,
+            };
+
+      const res = await fetchWithTimeout(api.baseUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(bodyPayload),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        throw new Error(`${api.name} HTTP ${res.status}: ${errBody.slice(0, 140)}`);
+      }
+
+      const data = (await res.json()) as {
+        choices?: { message?: { content?: string }; text?: string }[];
+        message?: { content?: string };
+        response?: string;
+        output?: string;
+      };
+      const text = (
+        data.choices?.[0]?.message?.content ||
+        data.choices?.[0]?.text ||
+        data.message?.content ||
+        data.response ||
+        data.output ||
+        ''
+      ).trim();
+
+      if (!text) throw new Error(`Réponse vide de ${api.name}`);
+      return { text, apiUsed: api };
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('Échec de connexion API UNI');
 }
 
 export async function generateWithFreeRouter(options: {
@@ -564,6 +738,7 @@ export async function generateWithFreeRouter(options: {
     'sambanova',
     'deepseek',
     'together',
+    'uni',
     'ollama',
   ];
 
@@ -594,11 +769,11 @@ export async function generateWithFreeRouter(options: {
     try {
       let text = '';
       if (providerId === 'gemini') {
-        text = await callGeminiModel('gemini-4-hydrogen', prompt, systemInstruction, expectJson);
+        text = await callGeminiModel('gemini-3.5-flash-lite', prompt, systemInstruction, expectJson);
       } else if (providerId === 'gemini-pro') {
-        text = await callGeminiModel('gemini-4-neon', prompt, systemInstruction, expectJson);
+        text = await callGeminiModel('gemini-3.5-flash', prompt, systemInstruction, expectJson);
       } else if (providerId === 'gemini-lite') {
-        text = await callGeminiModel('gemini-3.1-flash-lite', prompt, systemInstruction, expectJson);
+        text = await callGeminiModel('gemini-3.5-flash-lite', prompt, systemInstruction, expectJson);
       } else if (providerId === 'gemini-25') {
         text = await callGeminiModel('gemini-3.5-flash-lite', prompt, systemInstruction, expectJson);
       } else if (providerId === 'groq') {
@@ -730,6 +905,9 @@ export async function generateWithFreeRouter(options: {
           prompt,
           systemInstruction,
         });
+      } else if (providerId === 'uni') {
+        const uniRes = await callCustomUniApi(prompt, systemInstruction, expectJson);
+        text = uniRes.text;
       } else {
         text = await callOllamaLocal(prompt, systemInstruction, expectJson);
       }
@@ -852,7 +1030,7 @@ export async function transcribeAudioFree(options: {
   "srt": "1\\n00:00:00,000 --> 00:00:03,000\\nFirst subtitle line\\n\\n2\\n00:00:03,000 --> 00:00:06,000\\nSecond line"
 }`;
 
-  for (const model of ['gemini-3.5-transcribe', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']) {
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-3.5-flash']) {
     try {
       const response = await ai.models.generateContent({
         model,
@@ -884,7 +1062,7 @@ export async function transcribeAudioFree(options: {
   throw new Error('Impossible de transcrire ce fichier audio.');
 }
 
-// FREE Product Image Vision Analyzer using gemini-4-hydrogen
+// FREE Product Image Vision Analyzer using gemini-3.5-flash-lite
 export async function analyzeProductImageFree(options: {
   base64Data: string;
   mimeType: string;
@@ -907,7 +1085,7 @@ export async function analyzeProductImageFree(options: {
   const safeMime = options.mimeType || 'image/jpeg';
 
   let lastErr: unknown;
-  for (const model of ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'] as const) {
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-3.5-flash'] as const) {
     try {
       const response = await ai.models.generateContent({
         model,
@@ -930,7 +1108,6 @@ export async function analyzeProductImageFree(options: {
           },
         ],
         config: {
-          ...(model === 'gemini-4-hydrogen' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
           responseMimeType: 'application/json',
         },
       });

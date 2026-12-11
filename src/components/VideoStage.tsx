@@ -5,10 +5,12 @@ import {
   Frame,
   Loader2,
   Pause,
+  PenTool,
   Play,
   RotateCcw,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { FORMAT_SPECS, getRenderDimensions, getSceneSegments, getTotalDuration } from '../data/presets';
 import { renderAdFrame } from '../lib/videoRenderer';
@@ -34,6 +36,7 @@ interface VideoStageProps {
   project: CampaignProject;
   onToggleAudio: () => void;
   onExportStateChange: (state: ExportStatus) => void;
+  onUpdateScript?: (script: CampaignProject['script']) => void;
 }
 
 function formatSeconds(sec: number, maxDur: number): string {
@@ -44,7 +47,7 @@ function formatSeconds(sec: number, maxDur: number): string {
 }
 
 export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
-  ({ project, onToggleAudio, onExportStateChange }, ref) => {
+  ({ project, onToggleAudio, onExportStateChange, onUpdateScript }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -62,6 +65,7 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
     const [isPlaying, setIsPlaying] = useState(true);
     const [currentTime, setCurrentTime] = useState(0);
     const [showSafeZones, setShowSafeZones] = useState(false);
+    const [showTextEditor, setShowTextEditor] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
     const [exportProgress, setExportProgress] = useState(0);
     const [exportError, setExportError] = useState<string | null>(null);
@@ -418,10 +422,10 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
           const sizeMb = (blob.size / (1024 * 1024)).toFixed(1);
           const p = latestProjectRef.current;
           const slug =
-            (exportPrefixRef.current || p.brief.brandName || p.brief.productName || 'boss4life-pub')
+            (exportPrefixRef.current || p.brief.brandName || p.brief.productName || 'heydern-pub')
               .toLowerCase()
               .replace(/[^a-z0-9]+/g, '-')
-              .replace(/^-|-$/g, '') || 'boss4life-pub';
+              .replace(/^-|-$/g, '') || 'heydern-pub';
           const fileName = `${slug}-${p.format.replace(':', 'x')}-${Date.now()}.${ext}`;
 
           setLastExport({ url, ext, sizeMb, format: p.format });
@@ -513,10 +517,10 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
         });
       }
       const slug =
-        (p.brief.brandName || p.brief.productName || 'boss4life-visuel')
+        (p.brief.brandName || p.brief.productName || 'heydern-visuel')
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '') || 'boss4life-visuel';
+          .replace(/^-|-$/g, '') || 'heydern-visuel';
       const dataUrl = canvas.toDataURL('image/png', 1.0);
       const fileName = `${slug}-visuel-${p.format.replace(':', 'x')}-${Date.now()}.png`;
       void saveWorkspaceFile({ folder: '01_images', filename: fileName, base64: dataUrl }).catch(() => {});
@@ -691,6 +695,20 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
                 <Frame className="h-3.5 w-3.5" />
                 <span>Zones sûres</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setShowTextEditor((v) => !v)}
+                disabled={isExporting}
+                title="Modifier les textes affichés sur la vidéo en direct"
+                className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  showTextEditor
+                    ? 'border-[#E11D64] bg-[#E11D64]/20 text-white'
+                    : 'border-white/10 bg-[#1D161A] text-[#C7B6BF] hover:border-white/25 hover:text-white'
+                }`}
+              >
+                <PenTool className="h-3.5 w-3.5" />
+                <span>Éditer les textes</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -709,6 +727,70 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
               </button>
             </div>
           </div>
+
+          {showTextEditor && (
+            <div className="mt-4 w-full rounded-xl border border-[#E11D64]/40 bg-[#1A1217] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-white flex items-center gap-2">
+                  <PenTool className="h-3.5 w-3.5 text-[#E7C796]" />
+                  Modification en direct des textes de la vidéo
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowTextEditor(false)}
+                  className="text-[#9B8992] hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#C7B6BF] mb-1">Badge d'Offre (Haut)</label>
+                  <input
+                    type="text"
+                    value={project.script.offerBadge}
+                    onChange={(e) =>
+                      onUpdateScript?.({ ...project.script, offerBadge: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-[#120D10] px-3 py-1.5 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#C7B6BF] mb-1">Titre Accroche Principal (Hook)</label>
+                  <input
+                    type="text"
+                    value={project.script.hookTitle}
+                    onChange={(e) =>
+                      onUpdateScript?.({ ...project.script, hookTitle: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-[#120D10] px-3 py-1.5 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#C7B6BF] mb-1">Sous-titre / Description</label>
+                  <input
+                    type="text"
+                    value={project.script.hookSubtitle}
+                    onChange={(e) =>
+                      onUpdateScript?.({ ...project.script, hookSubtitle: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-[#120D10] px-3 py-1.5 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#C7B6BF] mb-1">Bouton d'Appel à l'Action (CTA)</label>
+                  <input
+                    type="text"
+                    value={project.script.ctaHeading}
+                    onChange={(e) =>
+                      onUpdateScript?.({ ...project.script, ctaHeading: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-[#120D10] px-3 py-1.5 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Interactive 5-Scene Timeline */}

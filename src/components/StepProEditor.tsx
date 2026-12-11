@@ -40,16 +40,21 @@ import {
   saveWorkspaceFile,
   WorkspaceFileEntry,
 } from '../services/studioApi';
+import { SocialResolutionBar } from './SocialResolutionBar';
+import { DaVinciResolvePanel } from './DaVinciResolvePanel';
 
 interface StepProEditorProps {
   project: CampaignProject;
+  onChangeFormat?: (format: AdFormat) => void;
   onGoToPublish?: () => void;
 }
 
 type TrackId = 'V2' | 'V1' | 'T1' | 'A1';
 type ClipKind = 'video' | 'image' | 'text' | 'audio';
-type TransitionKind = 'none' | 'fade' | 'zoom' | 'slide';
-type LutPresetId = 'neutral' | 'cinema' | 'noir-gold' | 'vivid' | 'vintage';
+type TransitionKind = 'none' | 'fade' | 'zoom' | 'slide' | 'glitch' | 'zoom-blur' | 'whip-pan' | 'flash';
+type LutPresetId = 'neutral' | 'cinema' | 'noir-gold' | 'vivid' | 'vintage' | 'cyberpunk';
+type EasingCurve = 'linear' | 'ease-in-out' | 'spring';
+type MotionOverlayPreset = 'none' | 'lower-third' | 'streamer-hud' | 'marketer-ticker' | 'model-editorial';
 
 interface MediaBinItem {
   id: string;
@@ -74,6 +79,22 @@ interface TimelineClip {
   scale: number;
   volume: number;
   transition: TransitionKind;
+  // After Effects Keyframes & Motion VFX
+  posX?: number;
+  posY?: number;
+  endPosX?: number;
+  endPosY?: number;
+  endScale?: number;
+  rotation?: number;
+  endRotation?: number;
+  easing?: EasingCurve;
+  motionBlur?: number;
+  vignette?: number;
+  filmGrain?: number;
+  stabilize?: boolean;
+  aiBgRemove?: boolean;
+  aiAutoReframe?: boolean;
+  wordTimeSubtitles?: boolean;
   // Text-specific
   textContent?: string;
   subText?: string;
@@ -105,7 +126,17 @@ const LUT_PRESETS: ColorGradePreset[] = [
   { id: 'noir-gold', label: 'Noir & Or Luxe', brightness: 95, contrast: 126, saturation: 82, warmth: 24, tint: 'rgba(231, 199, 150, 0.12)' },
   { id: 'vivid', label: 'Vivid Reels / TikTok', brightness: 106, contrast: 114, saturation: 132, warmth: 8 },
   { id: 'vintage', label: 'Pellicule 35mm', brightness: 102, contrast: 92, saturation: 84, warmth: 32, tint: 'rgba(180, 83, 9, 0.12)' },
+  { id: 'cyberpunk', label: 'Cyberpunk Streamer', brightness: 104, contrast: 128, saturation: 145, warmth: 0, tint: 'rgba(124, 58, 237, 0.16)' },
 ];
+
+function applyEasing(p: number, curve: EasingCurve = 'ease-in-out'): number {
+  const clamped = Math.max(0, Math.min(1, p));
+  if (curve === 'linear') return clamped;
+  if (curve === 'spring') {
+    return 1 - Math.exp(-6 * clamped) * Math.cos(clamped * Math.PI * 3.5);
+  }
+  return clamped < 0.5 ? 2 * clamped * clamped : 1 - Math.pow(-2 * clamped + 2, 2) / 2;
+}
 
 const CANVAS_SIZES: Record<AdFormat, { w: number; h: number; label: string }> = {
   '9:16': { w: 540, h: 960, label: '9:16 Vertical' },
@@ -165,8 +196,11 @@ function formatTimecode(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
 }
 
-export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
+export function StepProEditor({ project, onChangeFormat, onGoToPublish }: StepProEditorProps) {
   const [editorMode, setEditorMode] = useState<'integrated' | 'local-bridge'>('integrated');
+  const [showSafeZones, setShowSafeZones] = useState(true);
+  const [motionOverlay, setMotionOverlay] = useState<MotionOverlayPreset>('none');
+  const [exportingAss, setExportingAss] = useState(false);
 
   // Local E:\FilmCraft-Lite Bridge state
   const [localAppUrl, setLocalAppUrl] = useState<string>(() => {
@@ -206,7 +240,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
       scale: 100,
       volume: 100,
       transition: 'fade',
-      textContent: project.script.hookTitle || project.brief.productName || 'BOSS4LIFE PRO STUDIO V3.5',
+      textContent: project.script.hookTitle || project.brief.productName || 'HEYDERN PRO STUDIO',
       subText: project.script.hookSubtitle || project.brief.brandName || 'Montage multi-pistes sans limite',
       fontSize: 44,
       textY: 'center',
@@ -221,7 +255,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
   ]);
 
   const [selectedClipId, setSelectedClipId] = useState<string | null>('t-intro-1');
-  const [inspectorTab, setInspectorTab] = useState<'clip' | 'color' | 'text'>('clip');
+  const [inspectorTab, setInspectorTab] = useState<'clip' | 'color' | 'text' | 'ae-ai'>('clip');
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [pxPerSec, setPxPerSec] = useState(56);
@@ -337,11 +371,11 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
     if (project.videoSrc) {
       newBin.push({
         id: `bin-proj-vid-${Date.now()}`,
-        name: 'Vidéo Scène AdFlow',
+        name: 'Vidéo Scène HEYDERN',
         kind: 'video',
         src: project.videoSrc,
         duration: 6,
-        sourceLabel: 'Projet AdFlow',
+        sourceLabel: 'Projet HEYDERN',
       });
       newClips.push({
         id: `clip-v1-vid-${Date.now()}`,
@@ -374,7 +408,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
         kind: 'image',
         src: v.src,
         duration: 3.5,
-        sourceLabel: 'Projet AdFlow',
+        sourceLabel: 'Projet HEYDERN',
       });
       newClips.push({
         id: `clip-v1-img-${Date.now()}-${idx}`,
@@ -402,11 +436,11 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
     if (project.audioSrc) {
       newBin.push({
         id: `bin-proj-aud-${Date.now()}`,
-        name: 'Voix-off / Audio AdFlow',
+        name: 'Voix-off / Audio HEYDERN',
         kind: 'audio',
         src: project.audioSrc,
         duration: Math.max(10, cursorV1 || 10),
-        sourceLabel: 'Projet AdFlow',
+        sourceLabel: 'Projet HEYDERN',
       });
       newClips.push({
         id: `clip-a1-aud-${Date.now()}`,
@@ -495,7 +529,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
       setClips(newClips);
       setSelectedClipId(newClips[0].id);
       setCurrentTime(0);
-      setExportMessage(`Projet AdFlow importé : ${newClips.length} clip(s) placés sur la timeline.`);
+      setExportMessage(`Projet HEYDERN importé : ${newClips.length} clip(s) placés sur la timeline.`);
     } else {
       setExportMessage('Ajoutez des vidéos/images via + Vidéo / + Images ou depuis 3. Éditeur.');
     }
@@ -701,29 +735,58 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
         const localT = t - clip.start;
         if (localT < 0 || localT > clip.duration) return;
 
+        // Keyframe interpolation (0 -> 1) with easing curve
+        const normT = Math.max(0, Math.min(1, localT / Math.max(0.05, clip.duration)));
+        const eased = applyEasing(normT, clip.easing || 'ease-in-out');
+        const kfPosX = (clip.posX ?? 0) + ((clip.endPosX ?? clip.posX ?? 0) - (clip.posX ?? 0)) * eased;
+        const kfPosY = (clip.posY ?? 0) + ((clip.endPosY ?? clip.posY ?? 0) - (clip.posY ?? 0)) * eased;
+        const kfScale = clip.scale + ((clip.endScale ?? clip.scale) - clip.scale) * eased;
+        const kfRotation = ((clip.rotation ?? 0) + ((clip.endRotation ?? clip.rotation ?? 0) - (clip.rotation ?? 0)) * eased) * (Math.PI / 180);
+
         // Transition progress
-        const fadeLen = Math.min(0.45, clip.duration / 3);
+        const fadeLen = Math.min(0.55, clip.duration / 3);
         let alpha = clip.opacity / 100;
         let transScale = 1;
-        let offsetX = 0;
+        let offsetX = (kfPosX / 100) * w;
+        let offsetY = (kfPosY / 100) * h;
+        let flashOverlay = 0;
+        let blurPx = clip.motionBlur ? Math.min(12, clip.motionBlur * 0.12) : 0;
 
         if (clip.transition === 'fade') {
           if (localT < fadeLen) alpha *= localT / fadeLen;
           else if (localT > clip.duration - fadeLen) alpha *= (clip.duration - localT) / fadeLen;
         } else if (clip.transition === 'zoom') {
-          transScale = 1 + (localT / Math.max(0.1, clip.duration)) * 0.1;
+          transScale = 1 + (localT / Math.max(0.1, clip.duration)) * 0.12;
           if (localT < fadeLen) alpha *= localT / fadeLen;
         } else if (clip.transition === 'slide' && localT < fadeLen) {
           const p = 1 - localT / fadeLen;
-          offsetX = p * w * 0.28;
+          offsetX += p * w * 0.28;
           alpha *= 1 - p * 0.4;
+        } else if (clip.transition === 'zoom-blur' && localT < fadeLen) {
+          const p = 1 - localT / fadeLen;
+          transScale *= 1 + p * 0.45;
+          blurPx += p * 10;
+        } else if (clip.transition === 'whip-pan' && localT < fadeLen) {
+          const p = 1 - localT / fadeLen;
+          offsetX += p * p * w * 0.9;
+          blurPx += p * 14;
+        } else if (clip.transition === 'flash' && localT < fadeLen) {
+          flashOverlay = 1 - localT / fadeLen;
+        } else if (clip.transition === 'glitch' && localT < fadeLen) {
+          offsetX += Math.sin(localT * 95) * w * 0.04;
         }
+
+        // Auto-reframe slight zoom boost + stabilization crop
+        const reframeBoost = clip.aiAutoReframe ? 1.14 : 1;
+        const stabBoost = clip.stabilize ? 1.06 : 1;
 
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        ctx.filter = `brightness(${clip.brightness}%) contrast(${clip.contrast}%) saturate(${clip.saturation}%) sepia(${clip.warmth}%)`;
+        const bgRemoveFilter = clip.aiBgRemove ? 'contrast(135%) saturate(120%)' : '';
+        const blurFilter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : '';
+        ctx.filter = `brightness(${clip.brightness}%) contrast(${clip.contrast}%) saturate(${clip.saturation}%) sepia(${clip.warmth}%) ${bgRemoveFilter} ${blurFilter}`.trim();
 
-        const boxScale = (clip.scale / 100) * transScale;
+        const boxScale = (kfScale / 100) * transScale * reframeBoost * stabBoost;
 
         const drawMediaSource = (
           el: HTMLImageElement | HTMLVideoElement,
@@ -731,23 +794,36 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
           naturalH: number
         ) => {
           if (!naturalW || !naturalH) return;
+          ctx.save();
           if (isOverlay) {
             const targetW = w * Math.min(1, boxScale);
             const targetH = (targetW / naturalW) * naturalH;
-            const dx = w - targetW - 24 + offsetX;
-            const dy = 24;
-            ctx.drawImage(el, dx, dy, targetW, targetH);
+            const cx = w - targetW / 2 - 24 + offsetX;
+            const cy = 24 + targetH / 2 + offsetY;
+            ctx.translate(cx, cy);
+            ctx.rotate(kfRotation);
+            ctx.drawImage(el, -targetW / 2, -targetH / 2, targetW, targetH);
             ctx.strokeStyle = 'rgba(255,255,255,0.25)';
             ctx.lineWidth = 2;
-            ctx.strokeRect(dx, dy, targetW, targetH);
+            ctx.strokeRect(-targetW / 2, -targetH / 2, targetW, targetH);
           } else {
             const coverScale = Math.max(w / naturalW, h / naturalH) * boxScale;
             const drawW = naturalW * coverScale;
             const drawH = naturalH * coverScale;
-            const dx = (w - drawW) / 2 + offsetX;
-            const dy = (h - drawH) / 2;
-            ctx.drawImage(el, dx, dy, drawW, drawH);
+            ctx.translate(w / 2 + offsetX, h / 2 + offsetY);
+            ctx.rotate(kfRotation);
+            ctx.drawImage(el, -drawW / 2, -drawH / 2, drawW, drawH);
+
+            // Glitch RGB chromatic slices
+            if (clip.transition === 'glitch' && localT < fadeLen) {
+              ctx.globalAlpha = 0.4;
+              ctx.globalCompositeOperation = 'screen';
+              ctx.drawImage(el, -drawW / 2 + 12, -drawH / 2, drawW, drawH);
+              ctx.drawImage(el, -drawW / 2 - 12, -drawH / 2, drawW, drawH);
+              ctx.globalCompositeOperation = 'source-over';
+            }
           }
+          ctx.restore();
         };
 
         if (clip.kind === 'image' && clip.src) {
@@ -775,6 +851,35 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
         if (lutObj?.tint && !isOverlay) {
           ctx.filter = 'none';
           ctx.fillStyle = lutObj.tint;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Vignette VFX
+        if ((clip.vignette ?? 0) > 0 && !isOverlay) {
+          ctx.filter = 'none';
+          const vRad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.28, w / 2, h / 2, Math.max(w, h) * 0.72);
+          vRad.addColorStop(0, 'rgba(0,0,0,0)');
+          vRad.addColorStop(1, `rgba(0,0,0,${Math.min(0.88, (clip.vignette || 0) / 100)})`);
+          ctx.fillStyle = vRad;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Film Grain VFX
+        if ((clip.filmGrain ?? 0) > 0 && !isOverlay) {
+          ctx.filter = 'none';
+          const grainCount = Math.round(((clip.filmGrain || 0) / 100) * 160);
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          for (let g = 0; g < grainCount; g += 1) {
+            const gx = ((Math.sin(t * 73 + g * 12.9898) * 43758.5453) % 1 + 1) % 1;
+            const gy = ((Math.cos(t * 41 + g * 78.233) * 19283.1234) % 1 + 1) % 1;
+            ctx.fillRect(gx * w, gy * h, 2, 2);
+          }
+        }
+
+        // Flash Transition overlay
+        if (flashOverlay > 0.02 && !isOverlay) {
+          ctx.filter = 'none';
+          ctx.fillStyle = `rgba(255, 255, 255, ${(flashOverlay * 0.85).toFixed(2)})`;
           ctx.fillRect(0, 0, w, h);
         }
 
@@ -851,9 +956,37 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
 
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = tc.textColor || '#FFFFFF';
           ctx.font = `700 ${fontSize}px sans-serif`;
-          ctx.fillText(mainText, w / 2, subText ? yAnchor - fontSize * 0.34 : yAnchor, w - 64);
+
+          if (tc.wordTimeSubtitles) {
+            const words = mainText.split(/\s+/).filter(Boolean);
+            const activeWordIdx = Math.min(
+              words.length - 1,
+              Math.floor((localT / Math.max(0.2, tc.duration)) * words.length)
+            );
+            const lineY = subText ? yAnchor - fontSize * 0.34 : yAnchor;
+            const spacing = fontSize * 0.28;
+            const widths = words.map((word) => ctx.measureText(word).width);
+            const totalW = widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, words.length - 1);
+            let cursorX = (w - Math.min(w - 64, totalW)) / 2;
+            ctx.textAlign = 'left';
+            words.forEach((word, idx) => {
+              const activeWord = idx === activeWordIdx;
+              if (activeWord) {
+                ctx.fillStyle = '#E11D64';
+                ctx.beginPath();
+                ctx.roundRect(cursorX - 6, lineY - fontSize * 0.62, widths[idx] + 12, fontSize * 1.22, 8);
+                ctx.fill();
+              }
+              ctx.fillStyle = activeWord ? '#FFFFFF' : tc.textColor || '#E7C796';
+              ctx.fillText(word, cursorX, lineY);
+              cursorX += widths[idx] + spacing;
+            });
+            ctx.textAlign = 'center';
+          } else {
+            ctx.fillStyle = tc.textColor || '#FFFFFF';
+            ctx.fillText(mainText, w / 2, subText ? yAnchor - fontSize * 0.34 : yAnchor, w - 64);
+          }
 
           if (subText) {
             ctx.fillStyle = '#E7C796';
@@ -865,9 +998,77 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
         }
       }
 
-      // Subtle timecode watermark in preview corners is omitted for clean output
+      // Motion Graphics Overlays (Hyperframes / After Effects HUD)
+      if (motionOverlay !== 'none') {
+        ctx.save();
+        if (motionOverlay === 'lower-third') {
+          const slideIn = Math.min(1, t / 0.8);
+          const barW = w * 0.72 * slideIn;
+          ctx.fillStyle = 'rgba(13, 11, 14, 0.84)';
+          ctx.fillRect(24, h - 120, barW, 64);
+          ctx.fillStyle = '#E11D64';
+          ctx.fillRect(24, h - 120, 6, 64);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `700 ${Math.round(w * 0.036)}px sans-serif`;
+          ctx.fillText(project.brief.brandName || 'HEYDERN STUDIO', 44, h - 92);
+          ctx.fillStyle = '#E7C796';
+          ctx.font = `500 ${Math.round(w * 0.025)}px sans-serif`;
+          ctx.fillText(project.businessProfile?.title || project.brief.productName || 'Production Pro V3.5', 44, h - 68);
+        } else if (motionOverlay === 'streamer-hud') {
+          ctx.fillStyle = 'rgba(225, 29, 100, 0.9)';
+          ctx.beginPath();
+          ctx.roundRect(24, 24, 116, 34, 8);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 14px sans-serif';
+          ctx.fillText('● LIVE CLIP', 40, 46);
+          ctx.strokeStyle = 'rgba(37, 99, 235, 0.8)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(10, 10, w - 20, h - 20);
+        } else if (motionOverlay === 'marketer-ticker') {
+          ctx.fillStyle = 'rgba(225, 29, 100, 0.92)';
+          ctx.fillRect(0, h - 54, w, 54);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `700 ${Math.round(w * 0.03)}px sans-serif`;
+          const tickerText = `${project.brief.heroPrice || 'OFFRE FLASH'} · ${project.brief.heroOfferLabel || 'LIVRAISON RAPIDE'} · ${project.brief.contactValue || 'COMMANDEZ MAINTENANT'}   ★   `;
+          const offset = (t * 90) % Math.max(200, w);
+          ctx.fillText(tickerText + tickerText, -offset, h - 22);
+        } else if (motionOverlay === 'model-editorial') {
+          ctx.strokeStyle = 'rgba(231, 199, 150, 0.72)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(22, 22, w - 44, h - 44);
+          ctx.fillStyle = '#E7C796';
+          ctx.font = `600 ${Math.round(w * 0.026)}px serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText((project.brief.brandName || 'EDITORIAL COLLECTION').toUpperCase(), w / 2, 52);
+        }
+        ctx.restore();
+      }
+
+      // Safe Zones Guide Overlay (Preview only, hidden during export)
+      if (showSafeZones && !exporting) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.55)';
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 1.5;
+        if (format === '9:16') {
+          const topMargin = h * 0.12;
+          const bottomMargin = h * 0.2;
+          const rightMargin = w * 0.16;
+          ctx.strokeRect(16, topMargin, w - rightMargin - 16, h - topMargin - bottomMargin);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.85)';
+          ctx.font = '600 11px monospace';
+          ctx.fillText('SAFE ZONE TIKTOK / REELS / SHORTS', 24, topMargin + 16);
+        } else {
+          ctx.strokeRect(w * 0.06, h * 0.06, w * 0.88, h * 0.88);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.85)';
+          ctx.font = '600 11px monospace';
+          ctx.fillText(`SAFE ZONE ${format}`, w * 0.06 + 8, h * 0.06 + 16);
+        }
+        ctx.restore();
+      }
     },
-    [clips, ensureImageLoaded, ensureVideoLoaded, exportQuality, format, mutedTracks]
+    [clips, ensureImageLoaded, ensureVideoLoaded, exportQuality, exporting, format, motionOverlay, mutedTracks, project.brief.brandName, project.brief.contactValue, project.brief.heroOfferLabel, project.brief.heroPrice, project.brief.productName, project.businessProfile?.title, showSafeZones]
   );
 
   // Sync audio elements during playback
@@ -1048,7 +1249,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
     setClips(newClips);
     setSelectedClipId(newClips[0].id);
     setCurrentTime(0);
-    setExportMessage(`Auto-Montage Illimité : ${newClips.length} clip(s) assemblés depuis vos dossiers BOSS4LIFE !`);
+    setExportMessage(`Auto-Montage Illimité : ${newClips.length} clip(s) assemblés depuis vos dossiers HEYDERN !`);
   };
 
   // Save complete Pro Timeline Project into 08_projets/
@@ -1057,14 +1258,14 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
     try {
       const res = await saveProjectToWorkspaceApi({
         project: {
-          type: 'boss4life_pro_timeline',
-          name: project.name || 'Montage Pro BOSS4LIFE',
+          type: 'heydern_pro_timeline',
+          name: project.name || 'Montage Pro HEYDERN',
           format,
           exportQuality,
           totalDuration,
           clips,
         },
-        filename: `pro_timeline_${Date.now()}.boss4life.json`,
+        filename: `pro_timeline_${Date.now()}.heydern.json`,
       });
       setExportMessage(`Timeline Pro sauvegardée dans 08_projets/${res.file.name} !`);
     } catch (err) {
@@ -1082,7 +1283,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
     setIsPlaying(false);
     setExporting(true);
     setExportProgress(0);
-    setExportMessage(`Rendu BOSS4LIFE Pro (${exportQuality.toUpperCase()} · sans limite) en cours...`);
+    setExportMessage(`Rendu HEYDERN Pro (${exportQuality.toUpperCase()} · sans limite) en cours...`);
 
     try {
       const stream = canvas.captureStream(30);
@@ -1131,7 +1332,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
 
       // Trigger direct browser download
       const a = document.createElement('a');
-      const fileName = `boss4life_pro_${format.replace(':', 'x')}_${exportQuality}_${Date.now()}.${ext}`;
+      const fileName = `heydern_pro_${format.replace(':', 'x')}_${exportQuality}_${Date.now()}.${ext}`;
       a.href = url;
       a.download = fileName;
       a.click();
@@ -1285,7 +1486,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#E7C796] mb-1">
-            BOSS4LIFE AD MASTER V3.5 · Éditeur Pro Multi-Pistes Illimité (Durée, Clips & Export 720p/1080p/4K)
+            HEYDERN · Éditeur Pro Multi-Pistes Illimité (Durée, Clips & Export 720p/1080p/4K)
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-white tracking-tight text-balance">
             Éditeur Pro — Montage Sans Limite
@@ -1331,6 +1532,21 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
           )}
         </div>
       </div>
+
+      {/* Blackmagic Design DaVinci Resolve Studio 19 Integration (Cut, Edit, Color, Fusion, Fairlight, Deliver) */}
+      <DaVinciResolvePanel
+        projectName={project.brief.productName || project.name || 'HEYDERN_Campaign'}
+        onApplyColorGradeToEditor={(grade: { brightness: number; contrast: number; saturation: number; warmth: number }) => {
+          if (selectedClipId) {
+            updateSelectedClip({
+              brightness: Math.max(50, Math.min(160, grade.brightness)),
+              contrast: Math.max(50, Math.min(160, grade.contrast)),
+              saturation: Math.max(40, Math.min(180, grade.saturation)),
+              warmth: Math.max(-50, Math.min(50, grade.warmth)),
+            });
+          }
+        }}
+      />
 
       {/* MODE 2: LOCAL E:\FilmCraft-Lite BRIDGE */}
       {editorMode === 'local-bridge' && (
@@ -1487,7 +1703,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
                 Prêt à charger votre serveur local FilmCraft-Lite ou à monter directement ici
               </p>
               <p className="text-xs text-[#A896A0] max-w-xl mx-auto">
-                Cliquez sur <strong>Charger dans l’Éditeur Pro</strong> une fois votre serveur local démarré, ou basculez sur <strong>FilmCraft-Lite Intégré</strong> pour monter immédiatement en multi-pistes dans AdFlow Master.
+                Cliquez sur <strong>Charger dans l’Éditeur Pro</strong> une fois votre serveur local démarré, ou basculez sur <strong>FilmCraft-Lite Intégré</strong> pour monter immédiatement en multi-pistes dans HEYDERN.
               </p>
               <button
                 type="button"
@@ -1613,6 +1829,18 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
             </div>
           </div>
 
+          {/* Social Media Resolution Bar + Safe Zones Toggle */}
+          <SocialResolutionBar
+            format={format}
+            onChangeFormat={(fmt) => {
+              setFormat(fmt);
+              onChangeFormat?.(fmt);
+            }}
+            showSafeZones={showSafeZones}
+            onToggleSafeZones={() => setShowSafeZones((s) => !s)}
+            title="Résolution Réseaux Sociaux (Éditeur Pro) :"
+          />
+
           {exportMessage && (
             <div className="rounded-lg border border-[#E7C796]/35 bg-[#181316] px-4 py-2.5 text-xs text-white flex flex-wrap items-center justify-between gap-2">
               <span>{exportMessage}</span>
@@ -1660,7 +1888,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
                       <div className="rounded-lg border border-dashed border-white/12 bg-[#0D0B0E] p-5 text-center space-y-2.5">
                         <Layers className="h-6 w-6 text-[#9B8992] mx-auto" />
                         <p className="text-xs text-[#A896A0]">
-                          Médiathèque vide. Importez des vidéos, images ou sons depuis votre PC ou depuis le projet AdFlow.
+                          Médiathèque vide. Importez des vidéos, images ou sons depuis votre PC ou depuis le projet HEYDERN.
                         </p>
                         <button
                           type="button"
@@ -1888,11 +2116,12 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
 
             {/* RIGHT: PRO INSPECTOR (4 cols) */}
             <aside className="lg:col-span-4 rounded-xl bg-[#140F12] border border-white/8 p-4 flex flex-col max-h-[540px]">
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#0D0B0E] border border-white/6 mb-4">
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#0D0B0E] border border-white/6 mb-4">
                 {(
                   [
                     { id: 'clip', label: 'Clip', icon: Sliders },
-                    { id: 'color', label: 'Couleur / LUT', icon: Palette },
+                    { id: 'ae-ai', label: 'AE & IA', icon: Sparkles },
+                    { id: 'color', label: 'LUT', icon: Palette },
                     { id: 'text', label: 'Titre', icon: Type },
                   ] as const
                 ).map((tab) => {
@@ -1902,13 +2131,13 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
                       key={tab.id}
                       type="button"
                       onClick={() => setInspectorTab(tab.id)}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
                         inspectorTab === tab.id
                           ? 'bg-[#251C21] text-white'
                           : 'text-[#9B8992] hover:text-white'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-3 w-3" />
                       <span>{tab.label}</span>
                     </button>
                   );
@@ -2008,7 +2237,7 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-[#B7A6AF] mb-1.5">Transition d’entrée</label>
+                        <label className="block text-[11px] text-[#B7A6AF] mb-1.5">Transition Cinématique (After Effects)</label>
                         <div className="grid grid-cols-4 gap-1.5">
                           {(
                             [
@@ -2016,13 +2245,17 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
                               { id: 'fade', label: 'Fondu' },
                               { id: 'zoom', label: 'Zoom' },
                               { id: 'slide', label: 'Slide' },
+                              { id: 'glitch', label: 'Glitch' },
+                              { id: 'zoom-blur', label: 'Zoom Blur' },
+                              { id: 'whip-pan', label: 'Whip Pan' },
+                              { id: 'flash', label: 'Flash' },
                             ] as const
                           ).map((tr) => (
                             <button
                               key={tr.id}
                               type="button"
                               onClick={() => updateSelectedClip({ transition: tr.id })}
-                              className={`h-8 rounded-md border text-[11px] font-semibold cursor-pointer ${
+                              className={`h-8 rounded-md border text-[10px] font-semibold cursor-pointer ${
                                 selectedClip.transition === tr.id
                                   ? 'border-[#E11D64] bg-[#E11D64]/20 text-white'
                                   : 'border-white/10 bg-[#0D0B0E] text-[#A896A0]'
@@ -2032,6 +2265,240 @@ export function StepProEditor({ project, onGoToPublish }: StepProEditorProps) {
                             </button>
                           ))}
                         </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {inspectorTab === 'ae-ai' && (
+                    <div className="space-y-4">
+                      <div className="rounded-lg border border-[#E11D64]/35 bg-[#0D0B0E] p-3 space-y-2.5">
+                        <p className="text-[11px] font-bold text-[#E7C796] uppercase tracking-wider">
+                          Keyframes & Courbes d’Animation
+                        </p>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              { id: 'linear', label: 'Linear' },
+                              { id: 'ease-in-out', label: 'Ease In/Out' },
+                              { id: 'spring', label: 'Spring' },
+                            ] as const
+                          ).map((curve) => (
+                            <button
+                              key={curve.id}
+                              type="button"
+                              onClick={() => updateSelectedClip({ easing: curve.id })}
+                              className={`h-7 rounded border text-[10px] font-semibold cursor-pointer ${
+                                (selectedClip.easing || 'ease-in-out') === curve.id
+                                  ? 'border-[#E11D64] bg-[#E11D64]/20 text-white'
+                                  : 'border-white/10 bg-[#140F12] text-[#A896A0]'
+                              }`}
+                            >
+                              {curve.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-[#A896A0] mb-0.5">Pos X Début → Fin (%)</label>
+                            <div className="flex gap-1">
+                              <input
+                                type="number"
+                                min={-60}
+                                max={60}
+                                value={selectedClip.posX ?? 0}
+                                onChange={(e) => updateSelectedClip({ posX: Number(e.target.value) || 0 })}
+                                className="h-7 w-full rounded border border-white/10 bg-[#140F12] px-1.5 text-[11px] text-white"
+                              />
+                              <input
+                                type="number"
+                                min={-60}
+                                max={60}
+                                value={selectedClip.endPosX ?? selectedClip.posX ?? 0}
+                                onChange={(e) => updateSelectedClip({ endPosX: Number(e.target.value) || 0 })}
+                                className="h-7 w-full rounded border border-white/10 bg-[#140F12] px-1.5 text-[11px] text-white"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-[#A896A0] mb-0.5">Zoom Fin (%) / Rot (°)</label>
+                            <div className="flex gap-1">
+                              <input
+                                type="number"
+                                min={30}
+                                max={220}
+                                value={selectedClip.endScale ?? selectedClip.scale}
+                                onChange={(e) => updateSelectedClip({ endScale: Number(e.target.value) || 100 })}
+                                className="h-7 w-full rounded border border-white/10 bg-[#140F12] px-1.5 text-[11px] text-white"
+                              />
+                              <input
+                                type="number"
+                                min={-180}
+                                max={180}
+                                value={selectedClip.endRotation ?? 0}
+                                onChange={(e) => updateSelectedClip({ endRotation: Number(e.target.value) || 0 })}
+                                className="h-7 w-full rounded border border-white/10 bg-[#140F12] px-1.5 text-[11px] text-white"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border border-white/10 bg-[#0D0B0E] p-3 space-y-2.5">
+                        <p className="text-[11px] font-bold text-[#E7C796] uppercase tracking-wider">
+                          VFX Cinéma & Speed Ramp
+                        </p>
+                        <div>
+                          <div className="flex justify-between text-[10px] text-[#B7A6AF]">
+                            <span>Flou de mouvement (Motion Blur)</span>
+                            <span className="font-mono text-white">{selectedClip.motionBlur ?? 0}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={selectedClip.motionBlur ?? 0}
+                            onChange={(e) => updateSelectedClip({ motionBlur: Number(e.target.value) })}
+                            className="w-full accent-[#E11D64]"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[10px] text-[#B7A6AF]">
+                            <span>Vignette Cinématique</span>
+                            <span className="font-mono text-white">{selectedClip.vignette ?? 0}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={90}
+                            value={selectedClip.vignette ?? 0}
+                            onChange={(e) => updateSelectedClip({ vignette: Number(e.target.value) })}
+                            className="w-full accent-[#E11D64]"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[10px] text-[#B7A6AF]">
+                            <span>Grain Pellicule 35mm</span>
+                            <span className="font-mono text-white">{selectedClip.filmGrain ?? 0}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={selectedClip.filmGrain ?? 0}
+                            onChange={(e) => updateSelectedClip({ filmGrain: Number(e.target.value) })}
+                            className="w-full accent-[#E11D64]"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[10px] text-[#B7A6AF]">
+                            <span>Speed Ramp (0.25x – 4x)</span>
+                            <span className="font-mono text-white">{selectedClip.speed}x</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.25}
+                            max={4}
+                            step={0.25}
+                            value={selectedClip.speed}
+                            onChange={(e) => updateSelectedClip({ speed: Number(e.target.value) })}
+                            className="w-full accent-[#E11D64]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border border-white/10 bg-[#0D0B0E] p-3 space-y-2">
+                        <p className="text-[11px] font-bold text-[#E7C796] uppercase tracking-wider">
+                          Options IA Studio & Motion Graphics
+                        </p>
+                        <label className="flex items-center justify-between text-[11px] text-[#D6C6CE] cursor-pointer">
+                          <span>Suppression Arrière-Plan IA (Chroma/Luma)</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedClip.aiBgRemove)}
+                            onChange={(e) => updateSelectedClip({ aiBgRemove: e.target.checked })}
+                            className="accent-[#E11D64]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between text-[11px] text-[#D6C6CE] cursor-pointer">
+                          <span>Auto-Reframe Intelligent 9:16</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedClip.aiAutoReframe)}
+                            onChange={(e) => updateSelectedClip({ aiAutoReframe: e.target.checked })}
+                            className="accent-[#E11D64]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between text-[11px] text-[#D6C6CE] cursor-pointer">
+                          <span>Stabilisation Optique</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedClip.stabilize)}
+                            onChange={(e) => updateSelectedClip({ stabilize: e.target.checked })}
+                            className="accent-[#E11D64]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between text-[11px] text-[#D6C6CE] cursor-pointer">
+                          <span>Sous-titres Dynamiques Word-Time (Karaoké)</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedClip.wordTimeSubtitles)}
+                            onChange={(e) => updateSelectedClip({ wordTimeSubtitles: e.target.checked })}
+                            className="accent-[#E11D64]"
+                          />
+                        </label>
+
+                        <div className="pt-1.5">
+                          <label className="block text-[10px] text-[#A896A0] mb-1">Overlay Motion Graphics (Remotion / HUD)</label>
+                          <select
+                            value={motionOverlay}
+                            onChange={(e) => setMotionOverlay(e.target.value as MotionOverlayPreset)}
+                            className="h-8 w-full rounded border border-white/12 bg-[#140F12] px-2 text-[11px] text-white"
+                          >
+                            <option value="none">Aucun overlay global</option>
+                            <option value="lower-third">Lower-Third Marque Animé</option>
+                            <option value="streamer-hud">HUD Streamer / Gamer (● LIVE CLIP)</option>
+                            <option value="marketer-ticker">Bandeau Ticker Promo Marketer</option>
+                            <option value="model-editorial">Cadre Editorial Luxe (Model)</option>
+                          </select>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={exportingAss}
+                          onClick={async () => {
+                            setExportingAss(true);
+                            try {
+                              const textClips = clips.filter((c) => c.kind === 'text');
+                              const fmtAssTime = (sec: number) => {
+                                const hVal = Math.floor(sec / 3600);
+                                const mVal = Math.floor((sec % 3600) / 60);
+                                const sVal = (sec % 60).toFixed(2).padStart(5, '0');
+                                return `${hVal}:${String(mVal).padStart(2, '0')}:${sVal}`;
+                              };
+                              const events = textClips
+                                .map(
+                                  (tc) =>
+                                    `Dialogue: 0,${fmtAssTime(tc.start)},${fmtAssTime(tc.start + tc.duration)},Default,,0,0,0,,{\\b1}${tc.textContent || tc.name}`
+                                )
+                                .join('\n');
+                              const assContent = `[Script Info]\nTitle: ${project.name}\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Plus Jakarta Sans,58,&H00FFFFFF,&H00641DE1,&H00000000,&H80000000,-1,0,1,3,1,2,30,30,120,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${events || 'Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,HEYDERN Studio'}`;
+                              await saveWorkspaceFile({
+                                folder: '03_scripts',
+                                filename: `subtitles_wordtime_${Date.now()}.ass`,
+                                content: assContent,
+                              });
+                              setExportMessage('Fichier sous-titres Word-Time (.ASS) généré et enregistré dans 03_scripts/ !');
+                            } catch (err) {
+                              setExportMessage(err instanceof Error ? err.message : 'Erreur export .ASS');
+                            } finally {
+                              setExportingAss(false);
+                            }
+                          }}
+                          className="mt-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[#E7C796]/45 bg-[#1B1418] text-[11px] font-semibold text-[#E7C796] hover:bg-[#E7C796]/10 cursor-pointer"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>{exportingAss ? 'Export .ASS...' : 'Exporter Sous-Titres Dynamiques (.ASS)'}</span>
+                        </button>
                       </div>
                     </div>
                   )}

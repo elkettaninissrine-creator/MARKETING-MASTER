@@ -6,7 +6,7 @@ const http = require('http');
 
 const PORT = Number(process.env.PORT) || 3000;
 const APP_URL = `http://127.0.0.1:${PORT}`;
-const APP_DISPLAY_NAME = 'BOSS4LIFE AD MASTER V3.5';
+const APP_DISPLAY_NAME = 'HEYDERN';
 
 const INSTALL_SUBFOLDERS = [
   '01_images',
@@ -25,16 +25,40 @@ const INSTALL_SUBFOLDERS = [
 
 let mainWindow = null;
 let serverProcess = null;
+let pcBridgeProcess = null;
 
-/** Automatically creates all 12 dedicated folders in Documents/BOSS4LIFE_AD_MASTER_V3.5 on first install/launch */
+/** Automatically creates all 12 dedicated folders in Documents/HEYDERN_Studio on first install/launch */
 function provisionDesktopWorkspaceFolders() {
   const baseDocs = app.getPath('documents');
-  const workspaceRoot = path.join(baseDocs, 'BOSS4LIFE_AD_MASTER_V3.5');
+  const workspaceRoot = path.join(baseDocs, 'HEYDERN_Studio');
   fs.mkdirSync(workspaceRoot, { recursive: true });
   for (const folder of INSTALL_SUBFOLDERS) {
     fs.mkdirSync(path.join(workspaceRoot, folder), { recursive: true });
   }
   return workspaceRoot;
+}
+
+/** Auto-launches E:\PC_Bridge\pc_control_bridge.py on port 8765 if installed on Windows */
+function startWindowsPcControlBridgeIfPresent() {
+  if (process.platform !== 'win32') return;
+  const bridgeScript = 'E:\\PC_Bridge\\pc_control_bridge.py';
+  if (!fs.existsSync(bridgeScript)) return;
+  try {
+    pcBridgeProcess = spawn('python', [bridgeScript], {
+      cwd: 'E:\\PC_Bridge',
+      env: {
+        ...process.env,
+        OLLAMA_MODELS: 'E:\\Ollama\\models',
+        HEYDERN_PC_TOKEN: 'HEYDERN-PC-MAX-2026',
+        BOSS4LIFE_PC_TOKEN: 'BOSS4LIFE-PC-MAX-2026',
+      },
+      stdio: 'ignore',
+      detached: true,
+    });
+    pcBridgeProcess.unref();
+  } catch (err) {
+    console.warn('Could not auto-start E:\\PC_Bridge\\pc_control_bridge.py:', err);
+  }
 }
 
 function waitForServer(url, timeoutMs = 20000) {
@@ -75,7 +99,9 @@ function startEmbeddedServer(workspaceRoot) {
       ...process.env,
       NODE_ENV: isDev ? 'development' : 'production',
       PORT: String(PORT),
+      HEYDERN_WORKSPACE_DIR: workspaceRoot,
       BOSS4LIFE_WORKSPACE_DIR: workspaceRoot,
+      OLLAMA_MODELS: process.env.OLLAMA_MODELS || 'E:\\Ollama\\models',
     },
     stdio: 'pipe',
   });
@@ -123,6 +149,7 @@ async function createWindow() {
 
 app.whenReady().then(() => {
   const workspaceRoot = provisionDesktopWorkspaceFolders();
+  startWindowsPcControlBridgeIfPresent();
   startEmbeddedServer(workspaceRoot);
   void createWindow();
 

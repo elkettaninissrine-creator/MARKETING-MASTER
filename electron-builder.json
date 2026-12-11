@@ -1,8 +1,8 @@
 {
-  "appId": "com.boss4life.admaster.v35",
-  "productName": "BOSS4LIFE AD MASTER V3.5",
+  "appId": "com.heydern.studio",
+  "productName": "HEYDERN",
   "directories": {
-    "output": "release"
+    "output": "dist-releases/windows"
   },
   "files": [
     "dist/**/*",
@@ -28,9 +28,9 @@
   "nsis": {
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
-    "shortcutName": "BOSS4LIFE AD MASTER V3.5"
+    "shortcutName": "HEYDERN"
   },
   "portable": {
-    "artifactName": "BOSS4LIFE-AD-MASTER-V3.5-Portable.exe"
+    "artifactName": "HEYDERN-Portable.exe"
   }
 }

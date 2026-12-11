@@ -220,7 +220,7 @@ export function MobileAgentBridgePanel() {
     setPreviewAudioUrl(null);
     try {
       const res = await synthesizeVoiceApi({
-        text: 'Bonjour ! Votre télécommande vocale Telegram et WhatsApp AdFlow Master est prête à exécuter vos ordres.',
+        text: 'Bonjour ! Votre télécommande vocale Telegram et WhatsApp HEYDERN est prête à exécuter vos ordres.',
         engine: config.voiceEngine,
         elevenLabsVoiceId: config.elevenLabsVoiceId,
         voiceName: aiVoiceName,
@@ -305,7 +305,7 @@ export function MobileAgentBridgePanel() {
             Télécommande Vocale Telegram & WhatsApp
           </h2>
           <p className="text-xs text-[#A896A0] mt-1 max-w-3xl">
-            Envoyez une note vocale (FR / Darija / EN) ou un message sur Telegram ou WhatsApp pour piloter votre Agent AdFlow Master à distance. Tout expéditeur inconnu est bloqué jusqu’à l’appairage par code unique.
+            Envoyez une note vocale (FR / Darija / EN) ou un message sur Telegram ou WhatsApp pour piloter votre Agent HEYDERN à distance. Tout expéditeur inconnu est bloqué jusqu’à l’appairage par code unique.
           </p>
         </div>
 

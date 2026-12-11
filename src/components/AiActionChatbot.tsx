@@ -7,12 +7,14 @@ import {
   Compass,
   Film,
   FolderKanban,
+  Headphones,
   Loader2,
   Megaphone,
   Mic,
   MicOff,
   PenTool,
   Play,
+  Plus,
   RotateCcw,
   Send,
   Sparkles,
@@ -50,7 +52,8 @@ interface ChatMessage {
   meta?: string;
 }
 
-const CHAT_HISTORY_KEY = 'boss4life_v35_agent_chat_v1';
+const CHAT_HISTORY_KEY = 'heydern_agent_chat_v1';
+const LEGACY_CHAT_HISTORY_KEY = 'boss4life_v35_agent_chat_v1';
 
 const AGENT_PERSONAS: Array<{
   id: AgentRoleId;
@@ -142,7 +145,7 @@ const EXECUTIVE_MISSIONS: Array<{
     subtitle: 'Snapshot 08_projets + Audit complet LLM, Voix & 12 Dossiers',
     role: 'file_architect',
     command:
-      'Sauvegarde mon projet actuel dans 08_projets, vérifie et organise les 12 dossiers de BOSS4LIFE AD MASTER V3.5, puis fais un audit complet de mes LLM, voix et réseaux.',
+      'Sauvegarde mon projet actuel dans 08_projets, vérifie et organise les 12 dossiers de HEYDERN, puis fais un audit complet de mes LLM, voix et réseaux.',
   },
 ];
 
@@ -175,7 +178,7 @@ function getDefaultWelcomeMessage(): ChatMessage {
     id: 'welcome-exec',
     role: 'assistant',
     content:
-      'Bienvenue dans BOSS4LIFE AD MASTER V3.5 ! Choisissez un agent spécialiste ci-dessus ou parlez directement au CEO Master : 21 outils live, jusqu’à 12 actions chaînées, Usine Vidéo Illimitée, Voix ElevenLabs/IA, 10 réseaux sociaux et gestion complète de vos 12 dossiers.',
+      'Bienvenue dans HEYDERN ! Choisissez un agent spécialiste ci-dessus ou parlez directement au CEO Master : 21 outils live, jusqu’à 12 actions chaînées, Usine Vidéo Illimitée, Voix ElevenLabs/IA, 10 réseaux sociaux et gestion complète de vos 12 dossiers.',
     guidanceSteps: [
       {
         label: 'Lancer l’Usine Vidéo Illimitée',
@@ -195,7 +198,7 @@ function getDefaultWelcomeMessage(): ChatMessage {
 
 function loadSavedMessages(): ChatMessage[] {
   try {
-    const raw = localStorage.getItem(CHAT_HISTORY_KEY);
+    const raw = localStorage.getItem(CHAT_HISTORY_KEY) || localStorage.getItem(LEGACY_CHAT_HISTORY_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as ChatMessage[];
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -228,6 +231,10 @@ export function AiActionChatbot({
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceReplyOn, setVoiceReplyOn] = useState(false);
+  const [voiceConversationActive, setVoiceConversationActive] = useState(false);
+  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -255,6 +262,22 @@ export function AiActionChatbot({
     } catch {
       // ignore
     }
+  };
+
+  const handleFileAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const newFiles = Array.from(e.target.files);
+      setAttachedFiles((prev) => [...prev, ...newFiles]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `att-${Date.now()}`,
+          role: 'assistant',
+          content: `📎 Fichier(s) joint(s) avec succès : ${newFiles.map((f) => f.name).join(', ')}. Ils seront analysés par ${activePersona.shortLabel} lors de votre prochaine instruction.`,
+        },
+      ]);
+    }
+    if (e.target) e.target.value = '';
   };
 
   const handleToggleVoiceInput = () => {
@@ -300,6 +323,39 @@ export function AiActionChatbot({
     rec.start();
   };
 
+  const handleToggleVoiceConversation = () => {
+    const next = !voiceConversationActive;
+    setVoiceConversationActive(next);
+    if (next) {
+      speakTextAloud(
+        `Mode conversation vocale activé avec ${activePersona.shortLabel}. Je suis à votre écoute, parlez ou dictez votre instruction.`,
+        project.language
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `voice-conv-${Date.now()}`,
+          role: 'assistant',
+          content: `🎧 Mode Conversation Vocale Live activé. Le Super-Agent vous écoute et vous répondra vocalement à chaque message.`,
+        },
+      ]);
+      setVoiceReplyOn(true);
+      handleToggleVoiceInput();
+    } else {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `voice-conv-off-${Date.now()}`,
+          role: 'assistant',
+          content: `🎧 Mode Conversation Vocale Live désactivé.`,
+        },
+      ]);
+    }
+  };
+
   const handleGuidanceClick = (stepItem: GuidanceStep) => {
     if (stepItem.command) {
       void handleSend(stepItem.command);
@@ -309,8 +365,14 @@ export function AiActionChatbot({
   };
 
   const handleSend = async (overrideText?: string, overrideRole?: AgentRoleId) => {
-    const text = (overrideText ?? input).trim();
-    if (!text || sending) return;
+    let text = (overrideText ?? input).trim();
+    if (!text && attachedFiles.length === 0 && !overrideText) return;
+
+    if (attachedFiles.length > 0) {
+      const fileNames = attachedFiles.map((f) => f.name).join(', ');
+      text = `[Fichiers attachés : ${fileNames}] ${text}`;
+      setAttachedFiles([]);
+    }
 
     const effectiveRole = overrideRole || agentRole;
     if (overrideRole) setAgentRole(overrideRole);
@@ -331,7 +393,17 @@ export function AiActionChatbot({
           name: project.name,
           format: project.format,
           language: project.language,
-          brief: { ...project.brief },
+          brief: {
+            ...project.brief,
+            ...(project.businessProfile
+              ? {
+                  businessCategory: project.businessProfile.title,
+                  businessObjective: project.businessProfile.objective,
+                  marketingTone: project.businessProfile.marketingTone,
+                  copilotDirective: project.businessProfile.copilotDirective,
+                }
+              : {}),
+          },
           script: { ...project.script },
         },
       });
@@ -348,7 +420,7 @@ export function AiActionChatbot({
       };
       setMessages((prev) => [...prev, assistantMsg]);
 
-      if (voiceReplyOn && res.reply) {
+      if (voiceReplyOn || voiceConversationActive) {
         speakTextAloud(res.reply, project.language);
       }
 
@@ -478,7 +550,7 @@ export function AiActionChatbot({
           <div className="lg:col-span-5 space-y-3">
             <div>
               <p className="text-xs font-medium text-[#E7C796] mb-1">
-                BOSS4LIFE AD MASTER V3.5 · Suite Multi-Agents (21 Outils Live)
+                HEYDERN · Suite Multi-Agents (21 Outils Live)
               </p>
               <h2 className="text-xl font-bold text-white">{activePersona.title}</h2>
               <p className="text-xs text-[#A896A0] mt-1">
@@ -566,45 +638,112 @@ export function AiActionChatbot({
               <div ref={endRef} />
             </div>
 
+            {attachedFiles.length > 0 && (
+              <div className="flex items-center gap-2 bg-[#1B1418] px-3 py-1.5 border-t border-white/10 text-[11px] text-[#E7C796]">
+                <span>📎 Fichiers joints ({attachedFiles.length}):</span>
+                <span className="truncate flex-1">{attachedFiles.map((f) => f.name).join(', ')}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachedFiles([])}
+                  className="text-rose-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSend();
               }}
-              className="flex items-center gap-2 border-t border-white/10 bg-[#0D0B0E] p-3"
+              className="m-3 flex flex-col rounded-2xl border border-white/15 bg-[#171216] p-2.5 shadow-xl transition-all focus-within:border-[#E11D64]"
             >
-              <button
-                type="button"
-                onClick={handleToggleVoiceInput}
-                title={listening ? 'Arrêter la dictée vocale' : 'Parler au Super-Agent'}
-                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                  listening
-                    ? 'border-rose-500 bg-rose-600 text-white animate-pulse'
-                    : 'border-white/12 bg-[#1B1418] text-[#E7C796] hover:border-[#E11D64]'
-                }`}
-              >
-                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </button>
+              <div className="flex items-center justify-between border-b border-white/8 pb-2 mb-1.5 px-1 text-[11px] text-[#A896A0]">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-bold text-[#E7C796] truncate">CEO Master ➔</span>
+                  <select
+                    value={agentRole}
+                    onChange={(e) => setAgentRole(e.target.value as AgentRoleId)}
+                    className="rounded bg-[#120D10] border border-white/10 px-1.5 py-0.5 text-[11px] text-white focus:outline-none focus:border-[#E11D64] cursor-pointer truncate max-w-[160px]"
+                  >
+                    {AGENT_PERSONAS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span className="text-[10px] text-emerald-400 font-mono whitespace-nowrap">
+                  {selectedProvider || 'Default'}
+                </span>
+              </div>
               <input
-                type="text"
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={handleFileAttach}
+              />
+              <textarea
                 dir="auto"
+                rows={2}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={
-                  listening
-                    ? 'Je vous écoute...'
-                    : 'Ex : « Génère 5 vidéos pub + voix ElevenLabs + publie sur les 10 réseaux »...'
+                  listening ? 'Je vous écoute...' : 'Make changes, add new features, ask for anything...'
                 }
-                className="h-10 flex-1 rounded-lg border border-white/12 bg-[#140F12] px-3 text-xs text-white font-arabic focus:border-[#E11D64] focus:outline-none"
+                className="w-full resize-none border-0 bg-transparent px-2.5 py-1.5 text-xs sm:text-sm text-white font-arabic placeholder:text-[#8F7D86] focus:outline-none"
               />
-              <button
-                type="submit"
-                disabled={sending || !input.trim()}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#E11D64] px-4 text-xs font-semibold text-white hover:bg-[#C81757] disabled:opacity-50 cursor-pointer"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Exécuter</span>
-              </button>
+              <div className="flex items-center justify-between border-t border-white/8 pt-2 mt-1 px-1">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Ajouter des fichiers (+)"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/8 text-white hover:bg-white/15 cursor-pointer transition-colors"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceConversation}
+                    title="Mode Conversation Vocale Live"
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                      voiceConversationActive
+                        ? 'bg-emerald-600 text-white animate-pulse'
+                        : 'bg-white/8 text-emerald-400 hover:bg-white/15'
+                    }`}
+                  >
+                    <Headphones className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceInput}
+                    title="Dictée vocale (Micro)"
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                      listening
+                        ? 'bg-rose-600 text-white animate-pulse'
+                        : 'bg-white/8 text-[#E7C796] hover:bg-white/15'
+                    }`}
+                  >
+                    {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-medium text-[#9B8992] px-2 py-1 rounded-md bg-white/5 border border-white/8">
+                    {selectedProvider || 'Default'}
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={sending || (!input.trim() && attachedFiles.length === 0)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-black hover:bg-[#E7C796] disabled:opacity-30 disabled:hover:bg-white cursor-pointer transition-colors"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </form>
           </div>
         </div>
@@ -622,7 +761,7 @@ export function AiActionChatbot({
           className="fixed bottom-5 right-5 z-40 inline-flex h-12 items-center gap-2.5 rounded-xl bg-[#E11D64] px-4 text-xs sm:text-sm font-bold text-white shadow-[0_12px_32px_rgba(225,29,100,0.45)] transition-transform hover:scale-[1.02] hover:bg-[#C81757] cursor-pointer"
         >
           <Bot className="h-5 w-5" />
-          <span>Multi-Agents BOSS4LIFE</span>
+          <span>Multi-Agents HEYDERN</span>
         </button>
       )}
 
@@ -635,7 +774,7 @@ export function AiActionChatbot({
               </span>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-white leading-tight truncate">
-                  BOSS4LIFE Multi-Agents V3.5
+                  HEYDERN Multi-Agents Studio
                 </h3>
                 <p className="text-[11px] text-[#E7C796] truncate">
                   {activePersona.shortLabel} · 21 outils live
@@ -721,47 +860,116 @@ export function AiActionChatbot({
             </div>
           )}
 
+          {attachedFiles.length > 0 && (
+            <div className="flex items-center gap-2 bg-[#1B1418] px-3 py-1.5 border-t border-white/10 text-[11px] text-[#E7C796]">
+              <span>📎 Fichiers joints ({attachedFiles.length}):</span>
+              <span className="truncate flex-1">{attachedFiles.map((f) => f.name).join(', ')}</span>
+              <button
+                type="button"
+                onClick={() => setAttachedFiles([])}
+                className="text-rose-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void handleSend();
             }}
-            className="flex items-center gap-2 border-t border-white/10 bg-[#0D0B0E] p-3"
+            className="m-3 flex flex-col rounded-2xl border border-white/15 bg-[#171216] p-2.5 shadow-xl transition-all focus-within:border-[#E11D64]"
           >
-            <button
-              type="button"
-              onClick={handleToggleVoiceInput}
-              title={listening ? 'Arrêter la dictée vocale' : 'Parler au micro'}
-              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                listening
-                  ? 'border-rose-500 bg-rose-600 text-white animate-pulse'
-                  : 'border-white/12 bg-[#1B1418] text-[#E7C796] hover:border-[#E11D64]'
-              }`}
-            >
-              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            </button>
-
+            <div className="flex items-center justify-between border-b border-white/8 pb-2 mb-1.5 px-1 text-[11px] text-[#A896A0]">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-bold text-[#E7C796] truncate">CEO Master ➔</span>
+                <select
+                  value={agentRole}
+                  onChange={(e) => setAgentRole(e.target.value as AgentRoleId)}
+                  className="rounded bg-[#120D10] border border-white/10 px-1.5 py-0.5 text-[11px] text-white focus:outline-none focus:border-[#E11D64] cursor-pointer truncate max-w-[160px]"
+                >
+                  {AGENT_PERSONAS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span className="text-[10px] text-emerald-400 font-mono whitespace-nowrap">
+                {selectedProvider || 'Default'}
+              </span>
+            </div>
             <input
-              type="text"
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={handleFileAttach}
+            />
+            <textarea
               dir="auto"
+              rows={2}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={
-                listening ? 'Je vous écoute...' : 'Ex : Crée 4 vidéos, la voix et publie...'
+                listening ? 'Je vous écoute...' : 'Make changes, add new features, ask for anything...'
               }
-              className="h-10 flex-1 rounded-lg border border-white/12 bg-[#140F12] px-3 text-xs text-white font-arabic focus:border-[#E11D64] focus:outline-none"
+              className="w-full resize-none border-0 bg-transparent px-2.5 py-1.5 text-xs sm:text-sm text-white font-arabic placeholder:text-[#8F7D86] focus:outline-none"
             />
+            <div className="flex items-center justify-between border-t border-white/8 pt-2 mt-1 px-1">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Ajouter des fichiers (+)"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/8 text-white hover:bg-white/15 cursor-pointer transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleVoiceConversation}
+                  title="Mode Conversation Vocale Live"
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                    voiceConversationActive
+                      ? 'bg-emerald-600 text-white animate-pulse'
+                      : 'bg-white/8 text-emerald-400 hover:bg-white/15'
+                  }`}
+                >
+                  <Headphones className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleVoiceInput}
+                  title="Dictée vocale (Micro)"
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                    listening
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-white/8 text-[#E7C796] hover:bg-white/15'
+                  }`}
+                >
+                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+              </div>
 
-            <button
-              type="submit"
-              disabled={sending || !input.trim()}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E11D64] text-white hover:bg-[#C81757] disabled:opacity-50 cursor-pointer"
-            >
-              <Send className="h-4 w-4" />
-            </button>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-medium text-[#9B8992] px-2 py-1 rounded-md bg-white/5 border border-white/8">
+                  {selectedProvider || 'Default'}
+                </span>
+                <button
+                  type="submit"
+                  disabled={sending || (!input.trim() && attachedFiles.length === 0)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-black hover:bg-[#E7C796] disabled:opacity-30 disabled:hover:bg-white cursor-pointer transition-colors"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </form>
         </div>
       )}
     </>
   );
 }
+

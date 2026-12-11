@@ -81,7 +81,7 @@ function classifyFileToFolder(file: File, parentHint = ''): WorkspaceFolderKey {
   const name = file.name.toLowerCase();
   const type = file.type.toLowerCase();
 
-  if (name.endsWith('.boss4life.json') || /projet|project/i.test(name)) {
+  if (name.endsWith('.heydern.json') || name.endsWith('.boss4life.json') || /projet|project/i.test(name)) {
     return '08_projets';
   }
   if (/workflow|n8n/i.test(name) && name.endsWith('.json')) {
@@ -176,7 +176,7 @@ export function LocalPcSyncPanel({
 
   const importFileBatch = async (items: Array<{ file: File; hint: string }>) => {
     const eligible = items.filter(({ file: f }) => {
-      if (f.name.startsWith('.') || f.name === 'README_BOSS4LIFE_DOSSIERS.txt') return false;
+      if (f.name.startsWith('.') || f.name === 'README_HEYDERN_DOSSIERS.txt' || f.name === 'README_BOSS4LIFE_DOSSIERS.txt') return false;
       if (f.size === 0 || f.size > 120 * 1024 * 1024) return false;
       const key = `${f.name}:${f.size}:${f.lastModified}`;
       return !importedFingerprintsRef.current.has(key);
@@ -234,7 +234,7 @@ export function LocalPcSyncPanel({
       if (newlyImported > 0) {
         setImportedCount((c) => c + newlyImported);
         setStatusMessage(
-          `${newlyImported} fichier(s) importé(s) sans limite depuis votre PC et classé(s) dans les 12 dossiers BOSS4LIFE !`
+          `${newlyImported} fichier(s) importé(s) sans limite depuis votre PC et classé(s) dans les 12 dossiers HEYDERN !`
         );
         onSyncComplete?.();
       }
@@ -280,7 +280,7 @@ export function LocalPcSyncPanel({
 
     if (typeof win.showDirectoryPicker !== 'function') {
       setErrorMessage(
-        'Votre navigateur bloque la création directe sur disque (mode iframe/Safari). Ouvrez BOSS4LIFE AD MASTER V3.5 en fenêtre native ou installez le .EXE pour créer automatiquement les 12 dossiers dans Documents/BOSS4LIFE_AD_MASTER_V3.5/.'
+        'Votre navigateur bloque la création directe sur disque (mode iframe/Safari). Ouvrez HEYDERN en fenêtre native ou installez le .EXE pour créer automatiquement les 12 dossiers dans Documents/HEYDERN_Studio/.'
       );
       return;
     }
@@ -288,7 +288,7 @@ export function LocalPcSyncPanel({
     setSyncing(true);
     try {
       const parentHandle = await win.showDirectoryPicker({ mode: 'readwrite' });
-      const rootHandle = await parentHandle.getDirectoryHandle('BOSS4LIFE_AD_MASTER_V3.5', {
+      const rootHandle = await parentHandle.getDirectoryHandle('HEYDERN_Studio', {
         create: true,
       });
 
@@ -297,18 +297,18 @@ export function LocalPcSyncPanel({
       }
 
       try {
-        const readmeHandle = await rootHandle.getFileHandle('README_BOSS4LIFE_DOSSIERS.txt', {
+        const readmeHandle = await rootHandle.getFileHandle('README_HEYDERN_DOSSIERS.txt', {
           create: true,
         });
         if (readmeHandle.createWritable) {
           const writable = await readmeHandle.createWritable();
           await writable.write(
             [
-              'BOSS4LIFE AD MASTER V3.5 — Arborescence Locale PC (12 Dossiers)',
-              '===============================================================',
+              'HEYDERN — AI Video, Streaming & Business Studio · Arborescence Locale PC (12 Dossiers)',
+              '=====================================================================================',
               ...ALL_12_FOLDER_KEYS.map((k) => `- ${k}/`),
               '',
-              'Déposez vos médias dans ces dossiers : BOSS4LIFE les importe automatiquement.',
+              'Déposez vos médias dans ces dossiers : HEYDERN les importe automatiquement.',
             ].join('\n')
           );
           await writable.close();
@@ -318,10 +318,10 @@ export function LocalPcSyncPanel({
       }
 
       dirHandleRef.current = rootHandle;
-      setFolderName(`${parentHandle.name}/BOSS4LIFE_AD_MASTER_V3.5`);
+      setFolderName(`${parentHandle.name}/HEYDERN_Studio`);
       setAutoWatch(true);
       setStatusMessage(
-        `Les 12 dossiers BOSS4LIFE_AD_MASTER_V3.5 (01_images → 12_imports_pc) ont été créés sur votre PC et connectés en Auto-Sync !`
+        `Les 12 dossiers HEYDERN_Studio (01_images → 12_imports_pc) ont été créés sur votre PC et connectés en Auto-Sync !`
       );
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
@@ -354,9 +354,9 @@ export function LocalPcSyncPanel({
       }
       try {
         const picked = await win.showDirectoryPicker({ mode: 'readwrite' });
-        targetRoot = await picked.getDirectoryHandle('BOSS4LIFE_AD_MASTER_V3.5', { create: true });
+        targetRoot = await picked.getDirectoryHandle('HEYDERN_Studio', { create: true });
         dirHandleRef.current = targetRoot;
-        setFolderName(`${picked.name}/BOSS4LIFE_AD_MASTER_V3.5`);
+        setFolderName(`${picked.name}/HEYDERN_Studio`);
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') return;
         setErrorMessage('Accès écriture PC refusé par le navigateur.');
@@ -468,7 +468,7 @@ export function LocalPcSyncPanel({
           <HardDrive className="h-4 w-4 text-[#E7C796] shrink-0 mt-0.5" />
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-white">
-              BOSS4LIFE Sync PC Bi-Directionnelle & 12 Dossiers Auto-Créés
+              HEYDERN Sync PC Bi-Directionnelle & 12 Dossiers Auto-Créés
             </h3>
             <p className="text-xs text-[#A896A0] mt-0.5">
               Créez directement les 12 dossiers (<code className="text-[#E7C796]">01_images</code> → <code className="text-[#E7C796]">12_imports_pc</code>) sur votre PC, importez sans limite par simple dépôt et exportez vos rendus App → PC en 1 clic.

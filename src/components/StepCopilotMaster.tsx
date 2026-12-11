@@ -15,8 +15,9 @@ import {
   ProviderInfo,
   testFreeProvider,
 } from '../services/studioApi';
-import { CampaignProject } from '../types/campaign';
+import { CampaignProject, FunnelStep } from '../types/campaign';
 import { AiActionChatbot } from './AiActionChatbot';
+import { MultiBrainBoard } from './MultiBrainBoard';
 import { PublishSchedulerPanel } from './PublishSchedulerPanel';
 import { VoiceClonePanel } from './VoiceClonePanel';
 
@@ -27,6 +28,7 @@ interface StepCopilotMasterProps {
   onChangeProvider: (provider: FreeProviderId) => void;
   onApplyDirectives: (directives: ChatClientDirectives) => void;
   onApplyAudioToEditor: (audioUrl: string) => void;
+  onNavigate?: (target: FunnelStep) => void;
 }
 
 type CopilotModuleTab = 'publisher' | 'voice' | 'llms';
@@ -38,6 +40,7 @@ export function StepCopilotMaster({
   onChangeProvider,
   onApplyDirectives,
   onApplyAudioToEditor,
+  onNavigate,
 }: StepCopilotMasterProps) {
   const [moduleTab, setModuleTab] = useState<CopilotModuleTab>('publisher');
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
@@ -86,10 +89,10 @@ export function StepCopilotMaster({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#E7C796] mb-1.5">
-            BOSS4LIFE AD MASTER V3.5 · 6 Agents Spécialistes, Usine Vidéo Illimitée, Clonage Vocal & Publieur 10 Réseaux · {activeLlmCount} moteur(s) LLM actif(s)
+            HEYDERN · Conseil Multi-Cerveaux (10 Experts Senior), 6 Agents Exécutifs, Usine Vidéo & Publieur 10 Réseaux · {activeLlmCount} moteur(s) LLM actif(s)
           </p>
           <h1 className="font-display text-3xl sm:text-5xl font-semibold text-white tracking-tight text-balance">
-            BOSS4LIFE Multi-Agents & Publieur Tout-en-Un
+            HEYDERN Multi-Agents Multi-Cerveaux & Publieur Tout-en-Un
           </h1>
         </div>
 
@@ -142,6 +145,32 @@ export function StepCopilotMaster({
           {testFeedback.text}
         </div>
       )}
+
+      {project.businessProfile && (
+        <div className="rounded-xl border border-[#E7C796]/35 bg-[#171115] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold text-white">
+              Mode Catégorie Actif : <span className="text-[#E7C796]">{project.businessProfile.title}</span>
+              <span className="ml-2 font-mono text-[11px] text-[#E11D64]">
+                ({project.businessProfile.recommendedFormat})
+              </span>
+            </p>
+            <p className="text-[11px] text-[#B7A6AF]">
+              Objectif : {project.businessProfile.objective} · Plateformes clés : {project.businessProfile.recommendedPlatforms.join(', ')}
+            </p>
+          </div>
+          <span className="rounded-md border border-emerald-500/35 bg-emerald-950/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+            Copilote, Éditeurs & CRM synchronisés
+          </span>
+        </div>
+      )}
+
+      {/* Ultra-Senior Multi-Brain Executive Board (10 Brains Parallel + CEO Synthesis) */}
+      <MultiBrainBoard
+        project={project}
+        selectedProvider={selectedProvider}
+        onNavigate={onNavigate}
+      />
 
       {/* Primary All-in-One Voice + Text Super-Agent Console */}
       <AiActionChatbot

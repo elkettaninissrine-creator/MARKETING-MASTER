@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and workspace sync preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "folderTarget": {
+          "type": "string",
+          "enum": ["pc", "cloud", "web"],
+          "maxLength": 16
+        },
+        "localPcPath": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "folderTarget", "createdAt", "updatedAt"]
+    },
+    "WorkspaceSnapshot": {
+      "title": "WorkspaceSnapshot",
+      "description": "Saved cloud workspace backup snapshot owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "targetMode": {
+          "type": "string",
+          "enum": ["pc", "cloud", "web"],
+          "maxLength": 16
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "counts": {
+          "type": "object",
+          "description": "Numeric counters for projects, tasks, hrMembers, and mlRules."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "label", "targetMode", "projectName", "summary", "createdAt", "updatedAt"]
+    },
+    "PersonalMlRule": {
+      "title": "PersonalMlRule",
+      "description": "Adaptive Personal Machine Learning rule or preference learned from the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "patternText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "actionDirective": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "category", "patternText", "actionDirective", "confidence", "active", "createdAt", "updatedAt"]
+    },
+    "ClickUpTaskCloud": {
+      "title": "ClickUpTaskCloud",
+      "description": "Task item synced from the ClickUp workspace clone.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spaceName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "status": {
+          "type": "string",
+          "enum": ["todo", "in_progress", "review", "done"],
+          "maxLength": 24
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["urgent", "high", "normal", "low"],
+          "maxLength": 16
+        },
+        "assigneeType": {
+          "type": "string",
+          "enum": ["human", "ai_agent"],
+          "maxLength": 16
+        },
+        "assigneeName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "spaceName", "title", "status", "priority", "assigneeType", "assigneeName", "createdAt", "updatedAt"]
+    },
+    "HrMemberCloud": {
+      "title": "HrMemberCloud",
+      "description": "HR staff member profile synced to the user's private workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "onboarding"],
+          "maxLength": 20
+        },
+        "dailyTarget": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fullName", "role", "department", "status", "dailyTarget", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile and storage sync settings."
+    },
+    "/users/{userId}/snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSnapshot" },
+      "description": "User-owned cloud workspace save snapshots."
+    },
+    "/users/{userId}/mlRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/PersonalMlRule" },
+      "description": "User-owned personal machine learning preferences and learned rules."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ClickUpTaskCloud" },
+      "description": "User-owned ClickUp tasks mirrored to cloud."
+    },
+    "/users/{userId}/hrMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/HrMemberCloud" },
+      "description": "User-owned HR team roster records mirrored to cloud."
+    }
+  }
+}

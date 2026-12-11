@@ -35,9 +35,12 @@ export interface WorkspaceFileEntry {
   isText: boolean;
 }
 
-export const APP_BRAND_NAME = 'BOSS4LIFE AD MASTER V3.5';
+export const APP_BRAND_NAME = 'HEYDERN';
+export const APP_TAGLINE = 'AI Video, Streaming & Business Studio';
 export const WORKSPACE_ROOT = path.resolve(
-  process.env.BOSS4LIFE_WORKSPACE_DIR?.trim() || path.join(process.cwd(), 'studio-workspace')
+  process.env.HEYDERN_WORKSPACE_DIR?.trim() ||
+    process.env.BOSS4LIFE_WORKSPACE_DIR?.trim() ||
+    path.join(process.cwd(), 'studio-workspace')
 );
 
 export const FOLDER_DEFS: Array<{
@@ -92,7 +95,7 @@ export const FOLDER_DEFS: Array<{
     key: '08_projets',
     order: 8,
     label: '08. Projets Complets',
-    description: 'Sauvegardes complètes de projets BOSS4LIFE & timelines Éditeur Pro',
+    description: 'Sauvegardes complètes de projets HEYDERN & timelines Éditeur Pro',
   },
   {
     key: '09_voix_clones',
@@ -158,11 +161,11 @@ export function ensureWorkspaceFolders(): { rootPath: string; createdCount: numb
   }
 
   // Create a helpful README index inside the root workspace on first install
-  const readmePath = path.join(WORKSPACE_ROOT, 'README_BOSS4LIFE_DOSSIERS.txt');
+  const readmePath = path.join(WORKSPACE_ROOT, 'README_HEYDERN_DOSSIERS.txt');
   if (!fs.existsSync(readmePath)) {
     const lines = [
       `====================================================================`,
-      `${APP_BRAND_NAME} — ARBORESCENCE AUTOMATIQUE DES DOSSIERS`,
+      `${APP_BRAND_NAME} — ${APP_TAGLINE} — ARBORESCENCE AUTOMATIQUE DES DOSSIERS`,
       `====================================================================`,
       `Créé automatiquement à l'installation / démarrage.`,
       ``,

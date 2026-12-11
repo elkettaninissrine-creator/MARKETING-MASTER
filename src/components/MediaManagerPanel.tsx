@@ -6,17 +6,27 @@ import {
   Film,
   FolderSync,
   ImagePlus,
+  Layers,
+  Loader2,
   Mic,
   Music,
+  Play,
   RefreshCw,
+  Sparkles,
   Square,
   Star,
   Trash2,
   Upload,
   Video,
+  Wand2,
   X,
 } from 'lucide-react';
-import { saveWorkspaceFile, WorkspaceFolderKey } from '../services/studioApi';
+import {
+  generateAiImageApi,
+  generateAiVideoApi,
+  saveWorkspaceFile,
+  WorkspaceFolderKey,
+} from '../services/studioApi';
 import { CampaignProject, MediaVariant } from '../types/campaign';
 import { LocalPcSyncPanel } from './LocalPcSyncPanel';
 
@@ -102,6 +112,29 @@ export function MediaManagerPanel({
   const [recordedVideoUrl, setRecordedVideoUrl] = useState<string | null>(null);
   const [recordedVideoExt, setRecordedVideoExt] = useState('webm');
   const [lastPhotoFlash, setLastPhotoFlash] = useState(false);
+
+  // AI Image Generator State
+  const [showAiImageModal, setShowAiImageModal] = useState(false);
+  const [imagePrompt, setImagePrompt] = useState(
+    project.brief.productName
+      ? `Packshot professionnel du produit ${project.brief.productName}, fond studio épuré, éclairage néon crimson & gold, rendu 4K photoréaliste`
+      : 'Montre chronographe de luxe sur présentoir noir obsidienne, éclairage studio publicitaire'
+  );
+  const [imageStyle, setImageStyle] = useState('photorealistic');
+  const [imageAspectRatio, setImageAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
+  const [imageEngine, setImageEngine] = useState('auto');
+  const [imageGenerating, setImageGenerating] = useState(false);
+
+  // AI Video Generator State
+  const [showAiVideoModal, setShowAiVideoModal] = useState(false);
+  const [videoPrompt, setVideoPrompt] = useState(
+    project.brief.productName
+      ? `Zoom dynamique avant et travelling 360° sur ${project.brief.productName}, déballage unboxing et mise en valeur des finitions en 9:16`
+      : 'Zoom dynamique avant 4K et travelling cinématique sur le produit avec éclairage studio'
+  );
+  const [videoDuration, setVideoDuration] = useState(5);
+  const [videoEngine, setVideoEngine] = useState('auto');
+  const [videoGenerating, setVideoGenerating] = useState(false);
 
   const stopMeter = () => {
     if (rafLevelRef.current !== null) {
@@ -527,6 +560,24 @@ export function MediaManagerPanel({
           >
             <ImagePlus className="h-4 w-4" />
             <span>Ajouter des photos</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAiImageModal(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-[#E11D64] to-[#A855F7] px-4 text-xs font-bold text-white transition-all hover:opacity-90 shadow-md shadow-[#E11D64]/25 cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="h-4 w-4 fill-white" />
+            <span>Générer Images IA</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAiVideoModal(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#E11D64] px-4 text-xs font-bold text-white transition-all hover:opacity-90 shadow-md shadow-[#F59E0B]/25 cursor-pointer whitespace-nowrap"
+          >
+            <Wand2 className="h-4 w-4 text-white" />
+            <span>Générer Vidéo IA</span>
           </button>
 
           <button
@@ -993,6 +1044,283 @@ export function MediaManagerPanel({
               </div>
             );
           })}
+        </div>
+      )}
+    {/* MODAL 1: AI IMAGE GENERATOR (IMAGEN 3 / FLUX.1 / MIDJOURNEY) */}
+      {showAiImageModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-[#E11D64]/40 bg-[#140F12] p-6 shadow-2xl space-y-4 text-left">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-lg bg-[#E11D64]/20 border border-[#E11D64]/40 flex items-center justify-center">
+                  <Sparkles className="h-4 w-4 text-[#E11D64]" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Générateur d’Images IA (Google Imagen 3 / Flux)</h3>
+                  <p className="text-[11px] text-[#A896A0]">Générez des photos de packshots ou mannequins pour votre vidéo</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiImageModal(false)}
+                className="h-8 w-8 rounded-lg border border-white/10 flex items-center justify-center text-[#8F7D86] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-white mb-1.5">
+                  Description du Visuel Souhaité (Prompt IA)
+                </label>
+                <textarea
+                  rows={3}
+                  value={imagePrompt}
+                  onChange={(e) => setImagePrompt(e.target.value)}
+                  placeholder="Décrivez votre image (ex: Packshot bouteille parfum luxe sur socle marbre noir, gouttes d'eau et éclairage néon doré)..."
+                  className="w-full rounded-xl border border-white/12 bg-[#0D0B0E] p-3 text-xs text-white focus:border-[#E11D64] focus:outline-none leading-relaxed"
+                />
+              </div>
+
+              {/* Suggestions rapides */}
+              <div>
+                <p className="text-[11px] font-semibold text-[#E7C796] mb-1">Styles Recommandés :</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'Packshot Studio Fond Blanc 4K',
+                    'Modèle Lifestyle TikTok / Reels',
+                    'Close-up Macro Détails & Matières',
+                    'Ambiance Cyberpunk / Néon Crimson',
+                    'Quiet Luxury Épuré Minimaliste',
+                  ].map((sug, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setImagePrompt(`${project.brief.productName || 'Produit'} : ${sug}`)}
+                      className="rounded-md border border-white/8 bg-[#0D0B0E] px-2 py-0.5 text-[10px] text-[#A896A0] hover:text-white cursor-pointer"
+                    >
+                      {sug}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A896A0] mb-1">
+                    Moteur IA Visuel
+                  </label>
+                  <select
+                    value={imageEngine}
+                    onChange={(e) => setImageEngine(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-white/12 bg-[#0D0B0E] px-2.5 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                  >
+                    <option value="auto">Auto (Google Imagen 3 + Flux.1 Fallback)</option>
+                    <option value="imagen">Google Imagen 3 (Vertex/AI Studio)</option>
+                    <option value="flux">Flux.1 Schnell (Black Forest Labs)</option>
+                    <option value="midjourney">Style Midjourney v6.1</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A896A0] mb-1">
+                    Format & Ratio
+                  </label>
+                  <select
+                    value={imageAspectRatio}
+                    onChange={(e) => setImageAspectRatio(e.target.value as any)}
+                    className="h-9 w-full rounded-lg border border-white/12 bg-[#0D0B0E] px-2.5 text-xs text-[#E7C796] focus:border-[#E11D64] focus:outline-none"
+                  >
+                    <option value="9:16">9:16 Vertical (TikTok / Reels)</option>
+                    <option value="1:1">1:1 Carré (Instagram Feed)</option>
+                    <option value="16:9">16:9 Paysage (YouTube)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setShowAiImageModal(false)}
+                className="h-9 rounded-lg border border-white/10 px-4 text-xs font-semibold text-[#A896A0] hover:text-white cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={imageGenerating || !imagePrompt.trim()}
+                onClick={async () => {
+                  setImageGenerating(true);
+                  setCaptureError(null);
+                  try {
+                    const res = await generateAiImageApi({
+                      prompt: imagePrompt.trim(),
+                      aspectRatio: imageAspectRatio,
+                      style: imageStyle,
+                      engine: imageEngine,
+                    });
+                    const newVar: MediaVariant = {
+                      id: `ai-img-${Date.now()}`,
+                      label: `IA: ${imagePrompt.slice(0, 18)}...`,
+                      sublabel: res.engine,
+                      src: res.imageUrl,
+                      included: true,
+                      isHero: project.variants.length === 0,
+                      swatch: '#E11D64',
+                    };
+                    onAddVariants([newVar]);
+                    setShowAiImageModal(false);
+                    setCaptureNotice(`Image générée avec succès via ${res.engine} et ajoutée aux visuels du projet !`);
+                  } catch (err) {
+                    setCaptureError(err instanceof Error ? err.message : 'Erreur génération image IA.');
+                  } finally {
+                    setImageGenerating(false);
+                  }
+                }}
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#E11D64] px-5 text-xs font-semibold text-white hover:bg-[#C81757] disabled:opacity-50 cursor-pointer shadow-lg shadow-[#E11D64]/20"
+              >
+                {imageGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 fill-white" />}
+                <span>{imageGenerating ? 'Génération en cours...' : 'Générer l’Image (1-Clic)'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: AI VIDEO GENERATOR (WAN2.1 / KLING / LUMA / RUNWAY) */}
+      {showAiVideoModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-[#F59E0B]/40 bg-[#140F12] p-6 shadow-2xl space-y-4 text-left">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-lg bg-[#F59E0B]/20 border border-[#F59E0B]/40 flex items-center justify-center">
+                  <Wand2 className="h-4 w-4 text-[#F59E0B]" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Générateur Vidéo IA (Wan2.1 / Kling / Luma / Runway)</h3>
+                  <p className="text-[11px] text-[#A896A0]">Créez un clip vidéo 9:16 ou animez votre produit avec l’IA</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiVideoModal(false)}
+                className="h-8 w-8 rounded-lg border border-white/10 flex items-center justify-center text-[#8F7D86] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-white mb-1.5">
+                  Scénario & Mouvements Caméra (Prompt Vidéo)
+                </label>
+                <textarea
+                  rows={3}
+                  value={videoPrompt}
+                  onChange={(e) => setVideoPrompt(e.target.value)}
+                  placeholder="Décrivez l'animation vidéo (ex: Travelling avant fluide sur le produit, ouverture de boîte dynamique, reflets cinématiques)..."
+                  className="w-full rounded-xl border border-white/12 bg-[#0D0B0E] p-3 text-xs text-white focus:border-[#F59E0B] focus:outline-none leading-relaxed"
+                />
+              </div>
+
+              {/* Suggestions rapides */}
+              <div>
+                <p className="text-[11px] font-semibold text-[#E7C796] mb-1">Effets Vidéo Recommandés :</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'Travelling avant 360° fluide',
+                    'Unboxing dynamique & Packaging',
+                    'Démonstration en main mannequin',
+                    'Ralenti cinématique 60 FPS',
+                    'Éclats de lumière & particules',
+                  ].map((sug, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setVideoPrompt(`${project.brief.productName || 'Produit'} : ${sug}`)}
+                      className="rounded-md border border-white/8 bg-[#0D0B0E] px-2 py-0.5 text-[10px] text-[#A896A0] hover:text-white cursor-pointer"
+                    >
+                      {sug}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A896A0] mb-1">
+                    Moteur Vidéo IA
+                  </label>
+                  <select
+                    value={videoEngine}
+                    onChange={(e) => setVideoEngine(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-white/12 bg-[#0D0B0E] px-2.5 text-xs text-white focus:border-[#F59E0B] focus:outline-none"
+                  >
+                    <option value="auto">Auto (Wan2.1 Motion / High-Res)</option>
+                    <option value="wan2">Wan2.1 14B Local (WanGP 7860)</option>
+                    <option value="kling">Kling AI 1.5 Pro</option>
+                    <option value="luma">Luma Dream Machine (Ray 2)</option>
+                    <option value="runway">Runway Gen-3 Alpha</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A896A0] mb-1">
+                    Durée du Clip
+                  </label>
+                  <select
+                    value={videoDuration}
+                    onChange={(e) => setVideoDuration(Number(e.target.value))}
+                    className="h-9 w-full rounded-lg border border-white/12 bg-[#0D0B0E] px-2.5 text-xs text-[#E7C796] focus:border-[#F59E0B] focus:outline-none"
+                  >
+                    <option value={5}>5 secondes (Hook percutant 9:16)</option>
+                    <option value={10}>10 secondes (Démonstration)</option>
+                    <option value={15}>15 secondes (Spot complet)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setShowAiVideoModal(false)}
+                className="h-9 rounded-lg border border-white/10 px-4 text-xs font-semibold text-[#A896A0] hover:text-white cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={videoGenerating || !videoPrompt.trim()}
+                onClick={async () => {
+                  setVideoGenerating(true);
+                  setCaptureError(null);
+                  try {
+                    const res = await generateAiVideoApi({
+                      prompt: videoPrompt.trim(),
+                      durationSec: videoDuration,
+                      format: '9:16',
+                      engine: videoEngine,
+                    });
+                    onUploadVideo(res.videoUrl);
+                    setShowAiVideoModal(false);
+                    setCaptureNotice(`Vidéo générée avec succès via ${res.engine} et chargée dans le lecteur de l’éditeur !`);
+                  } catch (err) {
+                    setCaptureError(err instanceof Error ? err.message : 'Erreur génération vidéo IA.');
+                  } finally {
+                    setVideoGenerating(false);
+                  }
+                }}
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#E11D64] px-5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer shadow-lg shadow-[#F59E0B]/20"
+              >
+                {videoGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4 fill-white" />}
+                <span>{videoGenerating ? 'Génération vidéo...' : 'Générer la Vidéo IA (1-Clic)'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

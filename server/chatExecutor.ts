@@ -28,6 +28,7 @@ import {
   listWorkspaceFolders,
   saveTextToWorkspaceFolder,
 } from './workspaceFolders.ts';
+import { searchPexelsVideo } from './comfyUiClient.ts';
 
 export type AgentRoleId =
   | 'ceo'
@@ -83,6 +84,7 @@ export interface ChatClientDirectives {
   setCustomDurationSec?: number;
   applyScript?: Record<string, unknown>;
   applyAudioUrl?: string;
+  applyVideoSrc?: string;
   triggerVideoExport?: boolean;
   queueBatchVideos?: BatchVideoVariation[];
   refreshPublishSchedule?: boolean;
@@ -352,28 +354,28 @@ Contexte live de ${APP_BRAND_NAME} :
         const scriptRes = await generateWithFreeRouter({
           preferredProvider: provider,
           expectJson: true,
-          systemInstruction: `Return STRICT valid JSON only:
+          systemInstruction: `You are an elite Hollywood Video Director and Senior Copywriter. Return STRICT valid JSON only:
 {
   "scripts": [
     {
       "id": "script-1",
-      "angle": "Angle",
-      "hookTitle": "Punchy hook max 9 words",
-      "hookSubtitle": "Short supporting sub-line",
-      "showcaseHeading": "Visuals heading",
-      "showcaseSubheading": "Sub-line",
-      "benefitsHeading": "Benefits title",
-      "benefits": ["Benefit 1", "Benefit 2", "Benefit 3", "Benefit 4"],
-      "offerBadge": "Offer badge",
-      "ctaHeading": "CTA button",
-      "ctaSubheading": "Reassurance",
-      "tagline": "Brand tagline",
-      "voiceover": "Complete 15-25s spoken voiceover"
+      "angle": "Cinematic Angle & Director Note",
+      "hookTitle": "Thumb-stopping emotional hook max 9 words",
+      "hookSubtitle": "High-converting psychological sub-line",
+      "showcaseHeading": "High-definition visual storytelling heading",
+      "showcaseSubheading": "Cinematic sub-line",
+      "benefitsHeading": "Key value propositions",
+      "benefits": ["Ultra HD quality 4K", "Instant professional results", "Exclusive limited offer", "Guaranteed satisfaction"],
+      "offerBadge": "VIP Offer / Prix Spécial",
+      "ctaHeading": "High-impact CTA",
+      "ctaSubheading": "Zero risk guarantee",
+      "tagline": "Cinematic brand tagline",
+      "voiceover": "Compelling 25-35s professional voiceover script with natural pacing and storytelling arc"
     }
   ]
 }
-Create exactly ${count} high-converting marketing video scripts in ${langDesc}.`,
-          prompt: `Topic: ${topic}\nBrand: ${brandName || 'BOSS4LIFE'}\nPrice: ${heroPrice || 'Offre Spéciale'}`,
+Create exactly ${count} professional cinematic video scripts optimized for high-end conversion in ${langDesc}.`,
+          prompt: `Topic: ${topic}\nBrand: ${brandName || 'HEYDERN'}\nPrice: ${heroPrice || 'Offre Spéciale'}`,
         });
 
         const parsed = extractJsonSafely<{ scripts?: Array<Record<string, unknown>> }>(scriptRes.text);
@@ -395,6 +397,10 @@ Create exactly ${count} high-converting marketing video scripts in ${langDesc}.`
         }
 
         if (isBatchVideos && list.length > 0) {
+          const stockVideoUrl = await searchPexelsVideo(topic);
+          if (stockVideoUrl) {
+            clientDirectives.applyVideoSrc = stockVideoUrl;
+          }
           const rawFormats = Array.isArray(p.formats) ? p.formats : ['9:16'];
           const formats = rawFormats.filter((f): f is '9:16' | '4:5' | '1:1' | '16:9' =>
             ['9:16', '4:5', '1:1', '16:9'].includes(String(f))
@@ -480,7 +486,7 @@ Create exactly ${count} high-converting marketing video scripts in ${langDesc}.`
           data: { count: names.length, voices: names },
         });
       } else if (act.type === 'auto_plan_10_networks') {
-        const topic = String(p.topic || defaultTopic || 'Campagne BOSS4LIFE').trim();
+        const topic = String(p.topic || defaultTopic || 'Campagne HEYDERN').trim();
         const objective: CampaignObjectiveId =
           p.objective === 'awareness' || p.objective === 'messages' || p.objective === 'traffic'
             ? p.objective
@@ -663,7 +669,7 @@ Create exactly ${count} high-converting marketing video scripts in ${langDesc}.`
         }));
 
         const wf = upsertWorkflow({
-          name: String(p.name || 'Workflow BOSS4LIFE IA'),
+          name: String(p.name || 'Workflow HEYDERN IA'),
           description: `Généré automatiquement via ${APP_BRAND_NAME}`,
           nodes,
           edges,
@@ -737,13 +743,13 @@ Create exactly ${count} high-converting marketing video scripts in ${langDesc}.`
           data: { folderCount: folders.length, folders },
         });
       } else if (act.type === 'save_project_snapshot') {
-        const snapName = String(p.name || options.activeProject?.name || 'projet_boss4life')
+        const snapName = String(p.name || options.activeProject?.name || 'projet_heydern')
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '_')
           .slice(0, 42);
         const saved = saveTextToWorkspaceFolder(
           '08_projets',
-          `${snapName || 'projet'}_${Date.now()}.boss4life.json`,
+          `${snapName || 'projet'}_${Date.now()}.heydern.json`,
           JSON.stringify(
             {
               app: APP_BRAND_NAME,
@@ -847,7 +853,7 @@ Create exactly ${count} high-converting marketing video scripts in ${langDesc}.`
     reply:
       plan.reply ||
       (executedActions.length > 0
-        ? 'Mission exécutée ! Toutes vos actions ont été appliquées dans BOSS4LIFE AD MASTER V3.5.'
+        ? 'Mission exécutée ! Toutes vos actions ont été appliquées dans HEYDERN.'
         : `Je suis ${persona.title} (${APP_BRAND_NAME}). Donnez-moi un ordre vocal ou écrit : je génère vos vidéos sans limite, clone votre voix, organise vos 12 dossiers et publie sur les 10 réseaux.`),
     executedActions,
     guidanceSteps,

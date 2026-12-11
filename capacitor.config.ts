@@ -1,6 +1,6 @@
 const config = {
-  appId: 'com.boss4life.admaster.v35',
-  appName: 'BOSS4LIFE AD MASTER V3.5',
+  appId: 'com.heydern.studio',
+  appName: 'HEYDERN',
   webDir: 'dist',
   backgroundColor: '#0D0B0E',
   android: {

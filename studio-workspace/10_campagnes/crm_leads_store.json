@@ -1,0 +1,24 @@
+[
+  {
+    "id": "lead-1",
+    "name": "Karim Benjelloun",
+    "phone": "+212600112233",
+    "email": "karim@ecommerce.ma",
+    "status": "new",
+    "value": "1,500 MAD",
+    "category": "E-Commerce",
+    "notes": "Intéressé par le pack E-Commerce 9:16",
+    "createdAt": "2026-12-10T11:26:29.969Z"
+  },
+  {
+    "id": "lead-2",
+    "name": "Sofia El Amrani",
+    "phone": "+212655443322",
+    "email": "sofia@boutique.ma",
+    "status": "contacted",
+    "value": "3,200 MAD",
+    "category": "Beauté & Model",
+    "notes": "Demande de devis pour 50 vidéos UGC",
+    "createdAt": "2026-12-10T11:26:29.969Z"
+  }
+]

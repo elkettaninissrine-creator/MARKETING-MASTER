@@ -1,0 +1,98 @@
+{
+  "models": [
+    {
+      "id": "osm-ollama-llama",
+      "name": "Llama 3.3 70B / 8B (Ollama Local PC)",
+      "engine": "ollama",
+      "mode": "local",
+      "modelId": "llama3.3",
+      "endpointUrl": "http://127.0.0.1:11434/v1/chat/completions",
+      "contextWindow": "128K",
+      "active": true,
+      "notes": "Exécution 100 % locale et gratuite sur votre PC via Ollama."
+    },
+    {
+      "id": "osm-lmstudio-qwen",
+      "name": "Qwen 2.5 Coder / 32B (LM Studio Local)",
+      "engine": "lmstudio",
+      "mode": "local",
+      "modelId": "qwen2.5-coder-14b-instruct",
+      "endpointUrl": "http://127.0.0.1:1234/v1/chat/completions",
+      "contextWindow": "64K",
+      "active": true,
+      "notes": "Serveur local LM Studio OpenAI-compatible pour le Dev & Automation."
+    },
+    {
+      "id": "osm-openrouter-deepseek",
+      "name": "DeepSeek R1 / V3 Open-Source (Cloud)",
+      "engine": "openrouter",
+      "mode": "cloud",
+      "modelId": "deepseek/deepseek-r1:free",
+      "endpointUrl": "https://openrouter.ai/api/v1/chat/completions",
+      "contextWindow": "128K",
+      "active": true,
+      "notes": "Raisonnement avancé Open-Source via OpenRouter ou DeepSeek."
+    },
+    {
+      "id": "osm-hf-mistral",
+      "name": "Mistral / Mixtral Open-Weights (Hugging Face)",
+      "engine": "huggingface",
+      "mode": "cloud",
+      "modelId": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+      "endpointUrl": "https://api-inference.huggingface.co/v1/chat/completions",
+      "contextWindow": "32K",
+      "active": true,
+      "notes": "Modèles Open-Source européens rapides pour marketing FR/EN."
+    }
+  ],
+  "externalAgents": [
+    {
+      "id": "ext-instinct",
+      "name": "Instinct Agent (Autonome OS & Action)",
+      "preset": "instinct",
+      "mode": "local",
+      "endpointUrl": "http://127.0.0.1:8080/v1/chat/completions",
+      "modelName": "instinct-agent",
+      "capabilities": [
+        "Navigation",
+        "Planification",
+        "Actions PC",
+        "Exécution Autonome"
+      ],
+      "active": true,
+      "description": "Connecteur dédié pour votre instance Instinct (API locale ou distante OpenAI-compatible)."
+    },
+    {
+      "id": "ext-hermes",
+      "name": "Hermes Agent (Nous Research · Tool Calling)",
+      "preset": "hermes",
+      "mode": "local",
+      "endpointUrl": "http://127.0.0.1:11434/v1/chat/completions",
+      "modelName": "hermes3",
+      "capabilities": [
+        "Function Calling",
+        "JSON Strict",
+        "Multi-Agents",
+        "Reasoning"
+      ],
+      "active": true,
+      "description": "Agent Hermes 3 / Nous Research idéal pour orchestrer outils, CRM, scripts et workflows."
+    },
+    {
+      "id": "ext-openhands",
+      "name": "OpenHands / Dev Agent Autonome",
+      "preset": "openhands",
+      "mode": "local",
+      "endpointUrl": "http://127.0.0.1:3001/api/chat",
+      "modelName": "openhands-coder",
+      "capabilities": [
+        "Code Full-Stack",
+        "Debug",
+        "Git",
+        "Tests"
+      ],
+      "active": false,
+      "description": "Agent développeur autonome connecté à votre poste local."
+    }
+  ]
+}

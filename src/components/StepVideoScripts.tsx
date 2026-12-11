@@ -292,6 +292,26 @@ export function StepVideoScripts({
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[11px] text-[#9B8992] mr-1">Modèles rapides :</span>
+              {[
+                { label: 'Parfum Oud 290 DH', topic: 'Parfum Oud Royal 100ml à 290 DH avec livraison 24h partout au Maroc' },
+                { label: 'Clinique & Beauté', topic: 'Soin visage & blanchiment dentaire clinique esthétique à Casablanca' },
+                { label: 'Immobilier Luxe', topic: 'Appartements haut standing vue mer + visite privée 9:16' },
+                { label: 'Agence & Offre B2B', topic: 'Création vidéos Reels + tunnel WhatsApp pour multiplier vos clients B2B' },
+                { label: 'Gaming & Stream', topic: 'Setup Gaming Pro & clips viraux Twitch/Kick montés en 9:16' },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setTopicInput(preset.topic)}
+                  className="rounded-md border border-white/10 bg-[#0D0B0E] px-2.5 py-1 text-[11px] font-medium text-[#C8B9C1] hover:border-[#E11D64]/60 hover:text-white cursor-pointer"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
             {batchError && <p className="text-xs text-rose-400">{batchError}</p>}
             {batchMeta && (
               <p className="text-xs text-[#A896A0] tabular-nums">
@@ -299,6 +319,127 @@ export function StepVideoScripts({
               </p>
             )}
           </div>
+
+          {batchScripts.length === 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-7 rounded-xl bg-[#140F12] border border-white/8 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/8 pb-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-white">Script Actif du Projet (Édition Directe)</h2>
+                    <p className="text-[11px] text-[#9B8992]">Modifiez directement les textes injectés dans la scène vidéo ou régénérez depuis le brief.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onResetScriptFromBrief}
+                    className="h-8 rounded-md border border-white/12 px-2.5 text-[11px] font-medium text-[#E7C796] hover:bg-white/5 cursor-pointer"
+                  >
+                    Synchro Brief
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-[#9B8992] mb-1">Accroche Principale (Hook 3s)</label>
+                    <input
+                      type="text"
+                      dir="auto"
+                      value={project.script.hookTitle}
+                      onChange={(e) => onChangeScript({ hookTitle: e.target.value })}
+                      className="h-9 w-full rounded-md border border-white/10 bg-[#0D0B0E] px-3 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[#9B8992] mb-1">Sous-titre Promesse</label>
+                    <input
+                      type="text"
+                      dir="auto"
+                      value={project.script.hookSubtitle}
+                      onChange={(e) => onChangeScript({ hookSubtitle: e.target.value })}
+                      className="h-9 w-full rounded-md border border-white/10 bg-[#0D0B0E] px-3 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {project.script.benefits.slice(0, 4).map((b, i) => (
+                    <div key={i}>
+                      <label className="block text-[11px] text-[#9B8992] mb-1">Preuve / Bénéfice {i + 1}</label>
+                      <input
+                        type="text"
+                        dir="auto"
+                        value={b}
+                        onChange={(e) => onChangeBenefit(i, e.target.value)}
+                        className="h-9 w-full rounded-md border border-white/10 bg-[#0D0B0E] px-3 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <input
+                    type="text"
+                    dir="auto"
+                    value={project.script.ctaHeading}
+                    onChange={(e) => onChangeScript({ ctaHeading: e.target.value })}
+                    placeholder="Appel à l'action final..."
+                    className="h-9 flex-1 min-w-[200px] rounded-md border border-white/10 bg-[#0D0B0E] px-3 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={onGoToEditor}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#E11D64] px-3.5 text-xs font-semibold text-white hover:bg-[#C81757] cursor-pointer"
+                  >
+                    <span>Appliquer &amp; Ouvrir Éditeur</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 rounded-xl bg-[#140F12] border border-white/8 p-5 flex flex-col justify-between space-y-4">
+                <div className="space-y-3">
+                  <h2 className="text-sm font-semibold text-white">Pipeline Script → Audio → Montage</h2>
+                  <p className="text-xs text-[#A896A0] leading-relaxed">
+                    Générez 5 angles marketing ci-dessus ou passez directement aux outils spécialisés pour préparer votre bande-son et vos scènes.
+                  </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('voiceover')}
+                      className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0D0B0E] px-3.5 py-2.5 text-left hover:border-[#E11D64]/50 cursor-pointer"
+                    >
+                      <div>
+                        <p className="text-xs font-semibold text-white">Clonage Vocal &amp; Voix-Off Studio</p>
+                        <p className="text-[11px] text-[#9B8992]">Synthèse WAV sauvegardée dans 05_audio/</p>
+                      </div>
+                      <Mic className="h-4 w-4 text-[#E7C796]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('storyboard')}
+                      className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0D0B0E] px-3.5 py-2.5 text-left hover:border-[#E11D64]/50 cursor-pointer"
+                    >
+                      <div>
+                        <p className="text-xs font-semibold text-white">Storyboard 5 Scènes 9:16</p>
+                        <p className="text-[11px] text-[#9B8992]">Découpage plan par plan prêt pour WanGP &amp; Éditeur Pro</p>
+                      </div>
+                      <FileText className="h-4 w-4 text-[#E7C796]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onGoToBrief}
+                      className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0D0B0E] px-3.5 py-2.5 text-left hover:border-[#E11D64]/50 cursor-pointer"
+                    >
+                      <div>
+                        <p className="text-xs font-semibold text-white">Modifier le Brief Produit</p>
+                        <p className="text-[11px] text-[#9B8992]">Prix, ville, contact WhatsApp &amp; promesse offre</p>
+                      </div>
+                      <ArrowRight className="h-4 w-4 text-[#9B8992]" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {batchScripts.length > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

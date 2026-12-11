@@ -1,0 +1,79 @@
+{
+  "spaces": [
+    {
+      "id": "sp-ops",
+      "name": "E-Commerce & Call Center",
+      "color": "#E11D64",
+      "lists": [
+        "Confirmations COD",
+        "Sourcing Produits",
+        "Scripts & Ads"
+      ]
+    },
+    {
+      "id": "sp-content",
+      "name": "Production Vidéo & Live",
+      "color": "#E7C796",
+      "lists": [
+        "Reels & TikTok",
+        "Lives Kick / OBS"
+      ]
+    },
+    {
+      "id": "sp-personal",
+      "name": "Vie Perso & Direction",
+      "color": "#38BDF8",
+      "lists": [
+        "Priorités Semaine",
+        "Automations IA"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "tsk-1",
+      "spaceId": "sp-ops",
+      "listName": "Confirmations COD",
+      "title": "Valider 30 commandes WhatsApp & mettre à jour CRM",
+      "description": "Appeler les prospects chauds du jour et déclencher la relance vocale IA sur les injoignables.",
+      "status": "in_progress",
+      "priority": "urgent",
+      "assigneeType": "human",
+      "assigneeId": "hr-conf-1",
+      "assigneeName": "Salma Benali (Confirmatrice)",
+      "dueDate": "2026-12-11",
+      "trackedSeconds": 2400,
+      "subtasks": [
+        {
+          "id": "st-1",
+          "title": "Traiter les leads WhatsApp matin",
+          "done": true
+        },
+        {
+          "id": "st-2",
+          "title": "Relancer les injoignables via Call Center IA",
+          "done": false
+        }
+      ],
+      "comments": [],
+      "createdAt": "2026-12-10T14:35:25.841Z"
+    },
+    {
+      "id": "tsk-2",
+      "spaceId": "sp-content",
+      "listName": "Reels & TikTok",
+      "title": "Générer 5 hooks publicitaires + script de confirmation produit",
+      "description": "Utiliser l’Agent Copywriter pour préparer le lot créatif de la semaine.",
+      "status": "todo",
+      "priority": "high",
+      "assigneeType": "ai_agent",
+      "assigneeId": "agent-copy",
+      "assigneeName": "Agent Copywriter IA",
+      "dueDate": "2026-12-12",
+      "trackedSeconds": 0,
+      "subtasks": [],
+      "comments": [],
+      "createdAt": "2026-12-10T14:35:25.841Z"
+    }
+  ]
+}

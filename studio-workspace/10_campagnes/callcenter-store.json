@@ -1,0 +1,61 @@
+{
+  "config": {
+    "businessName": "BOSS4LIFE Business",
+    "businessDescription": "Vente directe, services premium & produits e-commerce avec suivi client rapide.",
+    "tone": "Chaleureux, rassurant, professionnel et orienté closing",
+    "language": "french",
+    "autoReplyEnabled": true,
+    "autoVoiceReply": true,
+    "voiceName": "Kore",
+    "autoCreateCrmLead": true,
+    "enabledPlatforms": [
+      "WhatsApp",
+      "Instagram DM",
+      "Facebook Messenger",
+      "TikTok DM",
+      "Telegram",
+      "YouTube",
+      "Site Web",
+      "Téléphone"
+    ],
+    "funnelStages": [
+      "1. Accueil & Connexion",
+      "2. Découverte du Besoin",
+      "3. Présentation Produit & Catalogue",
+      "4. Traitement des Objections",
+      "5. Closing & Prise de Commande",
+      "6. Suivi & Fidélisation VIP"
+    ]
+  },
+  "mlMemory": {
+    "totalInteractions": 0,
+    "positiveReinforcements": 0,
+    "correctionsCount": 0,
+    "adaptationScore": 72,
+    "learnedPatterns": [
+      {
+        "id": "pat-1",
+        "trigger": "prix / combien / tarif",
+        "winningResponse": "Donner immédiatement la valeur + prix transparent + bonus livraison et demander la ville pour réserver.",
+        "behaviour": "Hésitant Prix",
+        "weight": 1.2
+      },
+      {
+        "id": "pat-2",
+        "trigger": "photo / vidéo / catalogue / voir",
+        "winningResponse": "Envoyer immédiatement visuel + vidéo démo + fiche catalogue et proposer un vocal rapide.",
+        "behaviour": "Curieux Produit",
+        "weight": 1.3
+      }
+    ],
+    "behaviourDistribution": {
+      "Acheteur Chaud": 0,
+      "Hésitant Prix": 0,
+      "Curieux Produit": 0,
+      "VIP Récurrent": 0,
+      "Support / SAV": 0
+    }
+  },
+  "catalog": [],
+  "conversations": []
+}

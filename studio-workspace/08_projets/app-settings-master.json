@@ -1,0 +1,165 @@
+{
+  "general": {
+    "localPath": "E:\\FilmCraft-Lite",
+    "defaultLang": "french",
+    "voiceEngine": "elevenlabs",
+    "themePreset": "obsidian-crimson",
+    "autoSaveWorkspace": true,
+    "defaultLlmProvider": "auto",
+    "defaultExportFormat": "9:16",
+    "defaultExportQuality": "1080p",
+    "autoArchiveRecordings": true,
+    "enableCallCenterAutoLearn": true,
+    "enableDesktopNotifications": true
+  },
+  "streaming": {
+    "presetProfile": "low-latency-kick",
+    "resolution": "1920x1080",
+    "fps": 60,
+    "videoBitrateKbps": 6000,
+    "audioBitrateKbps": 160,
+    "audioSampleRate": 48000,
+    "encoder": "nvenc",
+    "rateControl": "CBR",
+    "keyframeIntervalSec": 2,
+    "lowLatencyMode": true,
+    "noiseSuppression": true,
+    "echoCancellation": true,
+    "autoGainControl": false,
+    "preferredCameraId": "",
+    "preferredMicId": "",
+    "obsWebsocketUrl": "ws://127.0.0.1:4455",
+    "obsDefaultScene": "Scène Live Principal (Écran + Cam PIP)",
+    "obsProfileName": "HEYDERN_1080p60_CBR",
+    "obsAutoRecordOnLive": true
+  },
+  "platforms": {
+    "kick": {
+      "enabled": true,
+      "handle": "",
+      "rtmpUrl": "rtmps://fa723fc1b171.global-contribute.live-video.net/app"
+    },
+    "twitch": {
+      "enabled": true,
+      "handle": "",
+      "rtmpUrl": "rtmp://live.twitch.tv/app"
+    },
+    "youtube_live": {
+      "enabled": true,
+      "handle": "",
+      "rtmpUrl": "rtmp://a.rtmp.youtube.com/live2"
+    },
+    "tiktok_live": {
+      "enabled": true,
+      "handle": "",
+      "rtmpUrl": "rtmp://push.tiktokv.com/live"
+    },
+    "facebook_live": {
+      "enabled": false,
+      "handle": "",
+      "rtmpUrl": "rtmps://live-api-s.facebook.com:443/rtmp"
+    },
+    "instagram_live": {
+      "enabled": false,
+      "handle": "",
+      "rtmpUrl": "rtmps://live-upload.instagram.com:443/rtmp/"
+    },
+    "restream": {
+      "enabled": false,
+      "handle": "",
+      "rtmpUrl": "rtmp://live.restream.io/live"
+    },
+    "obs_studio": {
+      "enabled": true,
+      "handle": "OBS Studio 30+",
+      "notes": "WebSocket 5.x + Profil CBR 6000kbps"
+    },
+    "tiktok": {
+      "enabled": true,
+      "handle": ""
+    },
+    "instagram": {
+      "enabled": true,
+      "handle": ""
+    },
+    "youtube": {
+      "enabled": true,
+      "handle": ""
+    },
+    "facebook": {
+      "enabled": true,
+      "handle": ""
+    },
+    "whatsapp": {
+      "enabled": true,
+      "handle": ""
+    },
+    "telegram": {
+      "enabled": false,
+      "handle": ""
+    },
+    "linkedin": {
+      "enabled": false,
+      "handle": ""
+    },
+    "x_twitter": {
+      "enabled": false,
+      "handle": ""
+    },
+    "snapchat": {
+      "enabled": false,
+      "handle": ""
+    },
+    "pinterest": {
+      "enabled": false,
+      "handle": ""
+    },
+    "discord": {
+      "enabled": false,
+      "handle": ""
+    }
+  },
+  "tools": {
+    "n8n": {
+      "enabled": true,
+      "endpoint": "",
+      "notes": "Workflows automatisés & webhooks"
+    },
+    "make": {
+      "enabled": false,
+      "endpoint": "",
+      "notes": "Scénarios Make.com"
+    },
+    "zapier": {
+      "enabled": false,
+      "endpoint": "",
+      "notes": "Zaps multi-apps"
+    },
+    "streamelements": {
+      "enabled": false,
+      "endpoint": "",
+      "notes": "Alertes & overlays stream"
+    },
+    "streamlabs": {
+      "enabled": false,
+      "endpoint": "",
+      "notes": "Widgets & donations live"
+    },
+    "shopify": {
+      "enabled": false,
+      "endpoint": "",
+      "notes": "Catalogue produits & commandes"
+    },
+    "stripe": {
+      "enabled": false,
+      "endpoint": "",
+      "notes": "Paiements & abonnements"
+    },
+    "elevenlabs": {
+      "enabled": true,
+      "endpoint": "",
+      "notes": "Clonage vocal & voix-off Pro"
+    }
+  },
+  "updatedAt": "2026-12-10T12:15:59.431Z"
+}
