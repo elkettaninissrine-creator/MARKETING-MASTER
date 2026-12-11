@@ -838,13 +838,111 @@ export async function deleteScheduledPublicationApi(id: string): Promise<void> {
 // =========================================================================
 // ACTION-EXECUTING MULTI-AGENT SUITE ("JE LUI PARLE, IL EXÉCUTE")
 // =========================================================================
-export type AgentRoleId =
-  | 'ceo'
-  | 'video_director'
-  | 'copywriter'
-  | 'voice_producer'
-  | 'media_buyer'
-  | 'file_architect';
+export type AgentRoleId = string;
+
+export interface UnifiedAgentRegistryItem {
+  id: string;
+  name: string;
+  shortLabel: string;
+  role: string;
+  category: string;
+  provider: FreeProviderId;
+  model: string;
+  allowedTools: string[];
+  systemPrompt: string;
+  active: boolean;
+  scope?: 'internal' | 'external';
+  externalType?: string;
+  endpointUrl?: string;
+  isBuiltin?: boolean;
+}
+
+export async function fetchAgentRegistryApi(): Promise<{
+  total: number;
+  activeCount: number;
+  categories: string[];
+  agents: UnifiedAgentRegistryItem[];
+}> {
+  const res = await fetch('/api/agents/registry');
+  if (!res.ok) throw new Error('Impossible de charger le registre central des agents.');
+  return (await res.json()) as {
+    total: number;
+    activeCount: number;
+    categories: string[];
+    agents: UnifiedAgentRegistryItem[];
+  };
+}
+
+export interface UnifiedModelEngineItem {
+  id: string;
+  label: string;
+  shortLabel: string;
+  group: 'auto' | 'llm' | 'media';
+  providerId: FreeProviderId;
+  mediaEngine?: string;
+  modelName: string;
+  description: string;
+  status: 'available' | 'local' | 'fallback';
+  statusLabel: 'Disponible' | 'Local' | 'Fallback';
+  endpointUrl?: string;
+}
+
+export interface UnifiedSkillCatalogItem {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  promptSnippet: string;
+  source: 'preset' | 'studio' | 'external' | 'workflow';
+  active: boolean;
+}
+
+export interface CommandBarRegistryResponse {
+  agents: UnifiedAgentRegistryItem[];
+  models: UnifiedModelEngineItem[];
+  skills: UnifiedSkillCatalogItem[];
+  discovery: {
+    ollamaOnline: boolean;
+    ollamaModels: string[];
+    comfyUiOnline: boolean;
+    comfyUiUrl: string;
+    ffmpegAvailable: boolean;
+    localReposDir: string;
+    discoveredRepos: string[];
+    reelsFactoryDir: string;
+    reelsFactoryExists: boolean;
+    discoveredWorkflows: string[];
+  };
+  counts: {
+    agentsTotal: number;
+    agentsActive: number;
+    modelsTotal: number;
+    skillsTotal: number;
+  };
+}
+
+export async function fetchCommandBarRegistryApi(): Promise<CommandBarRegistryResponse> {
+  const res = await fetch('/api/command-bar/registry');
+  if (!res.ok) throw new Error('Impossible de charger le registre unifié de la barre de commande.');
+  return (await res.json()) as CommandBarRegistryResponse;
+}
+
+export async function toggleRegistryAgentApi(
+  id: string,
+  active?: boolean
+): Promise<{ ok: boolean; agent: UnifiedAgentRegistryItem; agents: UnifiedAgentRegistryItem[] }> {
+  const res = await fetch(`/api/agents/registry/${encodeURIComponent(id)}/toggle`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(typeof active === 'boolean' ? { active } : {}),
+  });
+  if (!res.ok) throw new Error('Impossible de modifier le statut de cet agent.');
+  return (await res.json()) as {
+    ok: boolean;
+    agent: UnifiedAgentRegistryItem;
+    agents: UnifiedAgentRegistryItem[];
+  };
+}
 
 export interface BatchVideoVariation {
   id: string;
@@ -899,6 +997,18 @@ export interface ChatClientDirectives {
   refreshWorkflows?: boolean;
 }
 
+export interface RecommendedResourceItem {
+  id: string;
+  type: 'agent' | 'skill' | 'api' | 'workflow';
+  domain: string;
+  name: string;
+  reason: string;
+  url: string;
+  envVar?: string;
+  cloneCmd?: string;
+  status: 'active' | 'missing' | 'recommended';
+}
+
 export async function executeAiChatCommand(payload: {
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -910,6 +1020,9 @@ export async function executeAiChatCommand(payload: {
     script?: Record<string, unknown>;
   };
   preferredProvider?: FreeProviderId;
+  selectedModelId?: string;
+  selectedMediaEngine?: string;
+  activeSkills?: string[];
   agentRole?: AgentRoleId;
 }): Promise<{
   reply: string;
@@ -917,7 +1030,18 @@ export async function executeAiChatCommand(payload: {
   guidanceSteps: GuidanceStep[];
   clientDirectives: ChatClientDirectives;
   agentRole?: AgentRoleId;
-  meta: { providerName: string; model: string; latencyMs: number };
+  meta: {
+    providerName: string;
+    model: string;
+    latencyMs: number;
+    agentName?: string;
+    agentCategory?: string;
+    selectedModelId?: string;
+    selectedMediaEngine?: string;
+    fallbackChain?: string[];
+    activatedSkills?: string[];
+    recommendedResources?: RecommendedResourceItem[];
+  };
 }> {
   return postJson('/api/assistant/execute', payload);
 }
@@ -1225,6 +1349,23 @@ export async function importAdminSkillsApi(payload: {
   defaultCategory?: string;
 }): Promise<{ ok: boolean; importedCount: number; skills: AdminSkill[] }> {
   return postJson('/api/admin/skills/import', payload);
+}
+
+export async function syncExternalSkillsFolderApi(payload?: {
+  folderPath?: string;
+  uploadedFiles?: Array<{ name: string; relativePath?: string; content: string }>;
+}): Promise<{
+  ok: boolean;
+  mode: 'local-fs' | 'browser-upload';
+  scannedPath: string;
+  pathExists: boolean;
+  addedCount: number;
+  updatedCount: number;
+  zipArchivesDetected?: string[];
+  externalSkillsCount: number;
+  skills: AdminSkill[];
+}> {
+  return postJson('/api/skills/sync-folder', payload || {});
 }
 
 // =========================================================================
@@ -3652,19 +3793,183 @@ export async function generateAiImageApi(payload: {
   return postJson('/api/ai/generate-image', payload);
 }
 
-export async function generateAiVideoApi(payload: {
-  prompt: string;
-  durationSec?: number;
-  format?: string;
-  engine?: string;
-  sourceImageUrl?: string;
-}): Promise<{
+export interface VideoVerificationInfo {
+  exists: boolean;
+  filePath: string;
+  sizeBytes: number;
+  durationSec: number;
+  width: number;
+  height: number;
+  videoCodec: string;
+  audioCodec: string | null;
+  hasAudio: boolean;
+}
+
+export interface VideoPipelineHealthResponse {
+  ok: boolean;
+  ffmpeg: { available: boolean; version: string };
+  ffprobe: { available: boolean; version: string };
+  comfyui: { url: string; online: boolean; version?: string };
+  pexels: { configured: boolean };
+  elevenlabs: { configured: boolean };
+  exportsDir: { path: string; exists: boolean; mp4Count: number };
+  audioDir: { path: string; exists: boolean; fileCount: number };
+  localMedia: {
+    scannedDirs: Array<{ dir: string; exists: boolean; fileCount: number }>;
+    totalVideos: number;
+    totalImages: number;
+  };
+}
+
+export interface GenerateAiVideoResponse {
   ok: boolean;
   videoUrl: string;
+  sceneImages?: string[];
   filename: string;
+  outputFolder?: '02_videos' | '06_exports';
   engine: string;
+  inputMode?: 'idea' | 'image' | 'video';
+  sourceBranch?: string;
   prompt: string;
   durationSec: number;
-}> {
+  format?: string;
+  exportQuality?: string;
+  verification?: VideoVerificationInfo;
+  voiceover?: {
+    requested: boolean;
+    engineUsed: 'elevenlabs' | 'aistudio' | 'none';
+    audioUrl?: string;
+    detail: string;
+  };
+  music?: {
+    mode: string;
+    applied: boolean;
+  };
+  scenesAssembled?: number;
+  transitionsApplied?: number;
+  captions?: {
+    applied: boolean;
+    count: number;
+    style: string;
+  };
+  hookVariationLabel?: string;
+  fallbackTrace?: Array<{
+    branch: string;
+    status: string;
+    detail: string;
+    latencyMs?: number;
+  }>;
+}
+
+export interface VideoPipelineScriptPayload {
+  hookTitle?: string;
+  hookSubtitle?: string;
+  showcaseHeading?: string;
+  showcaseSubheading?: string;
+  benefitsHeading?: string;
+  benefits?: string[];
+  offerBadge?: string;
+  ctaHeading?: string;
+  ctaSubheading?: string;
+  tagline?: string;
+}
+
+export async function fetchVideoPipelineHealthApi(): Promise<VideoPipelineHealthResponse> {
+  const res = await fetch('/api/video/pipeline-health');
+  if (!res.ok) throw new Error('Diagnostic pipeline vidéo indisponible.');
+  return res.json() as Promise<VideoPipelineHealthResponse>;
+}
+
+export async function generateAiVideoApi(payload: {
+  prompt: string;
+  inputMode?: 'idea' | 'image' | 'video';
+  stockQuery?: string;
+  durationSec?: number;
+  format?: string;
+  exportQuality?: string;
+  engine?: string;
+  voiceoverEnabled?: boolean;
+  voiceText?: string;
+  voiceEngine?: 'elevenlabs' | 'aistudio';
+  musicMode?: 'none' | 'luxury' | 'energetic' | 'ambient';
+  artDirection?: string;
+  sourceImageUrl?: string;
+  sourceVideoUrl?: string;
+  sceneSources?: string[];
+  script?: VideoPipelineScriptPayload;
+  sceneCaptions?: Array<{ badge?: string; text: string; style?: 'hook' | 'caption' | 'cta' }>;
+  captionsEnabled?: boolean;
+  hookVariationLabel?: string;
+  clipSeedOffset?: number;
+  batchCount?: number;
+  outputFolder?: '02_videos' | '06_exports';
+  filenamePrefix?: string;
+}): Promise<GenerateAiVideoResponse> {
   return postJson('/api/ai/generate-video', payload);
+}
+
+export async function generateAiVideoBatchApi(
+  items: Array<{
+    prompt: string;
+    inputMode?: 'idea' | 'image' | 'video';
+    stockQuery?: string;
+    format?: string;
+    exportQuality?: string;
+    durationSec?: number;
+    engine?: string;
+    voiceoverEnabled?: boolean;
+    voiceText?: string;
+    voiceEngine?: 'elevenlabs' | 'aistudio';
+    musicMode?: 'none' | 'luxury' | 'energetic' | 'ambient';
+    artDirection?: string;
+    sourceImageUrl?: string;
+    sourceVideoUrl?: string;
+    sceneSources?: string[];
+    script?: VideoPipelineScriptPayload;
+    sceneCaptions?: Array<{ badge?: string; text: string; style?: 'hook' | 'caption' | 'cta' }>;
+    captionsEnabled?: boolean;
+    hookVariationLabel?: string;
+    clipSeedOffset?: number;
+    filenamePrefix?: string;
+  }>
+): Promise<{
+  ok: boolean;
+  totalRequested: number;
+  succeededCount: number;
+  failedCount: number;
+  results: Array<
+    | { index: number; ok: true; result: GenerateAiVideoResponse }
+    | { index: number; ok: false; error: string }
+  >;
+}> {
+  return postJson('/api/ai/generate-video-batch', { items });
+}
+
+export async function generateMultimodalStoryboardApi(payload: {
+  prompt: string;
+  format?: string;
+  language?: string;
+  inputMode?: 'idea' | 'image' | 'video';
+  productName?: string;
+  brandName?: string;
+}): Promise<{
+  ok: boolean;
+  provider: string;
+  title: string;
+  stockQuery: string;
+  script: {
+    hookTitle: string;
+    hookSubtitle: string;
+    showcaseHeading: string;
+    showcaseSubheading: string;
+    benefitsHeading: string;
+    benefits: [string, string, string, string];
+    offerBadge: string;
+    ctaHeading: string;
+    ctaSubheading: string;
+    tagline: string;
+  };
+  sceneVisualPrompts: string[];
+}> {
+  return postJson('/api/ai/generate-multimodal-storyboard', payload);
 }

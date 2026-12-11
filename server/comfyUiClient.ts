@@ -23,7 +23,7 @@ const FALLBACK_CINEMATIC_VIDEOS = [
 
 export async function checkComfyUiStatus(serverUrl = DEFAULT_COMFYUI_URL): Promise<{ online: boolean; version?: string }> {
   try {
-    const res = await fetch(`${serverUrl}/system_stats`, { signal: AbortSignal.timeout(2500) });
+    const res = await fetch(`${serverUrl}/system_stats`, { signal: AbortSignal.timeout(1500) });
     if (res.ok) {
       const data = (await res.json()) as any;
       return { online: true, version: data?.system?.comfyui_version || 'v0.3.x' };

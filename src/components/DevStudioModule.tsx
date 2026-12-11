@@ -42,6 +42,7 @@ import {
   saveWorkspaceFile,
   writeBuilderFileApi,
 } from '../services/studioApi';
+import { LiveAppIdePanel } from './LiveAppIdePanel';
 
 interface DevStudioModuleProps {
   onBuilderConfigChange?: (cfg: AppBuilderConfig) => void;
@@ -419,7 +420,7 @@ export function DevStudioModule({
               }
               className="h-9 w-full rounded-lg border border-white/12 bg-[#0D0B0E] px-2.5 text-xs text-white"
             >
-              <option value="boss4life">HEYDERN — AI Video, Streaming & Business Studio (React 19 + Express)</option>
+              <option value="boss4life">HIDERN V1 — AI Video, Streaming &amp; Business Studio (React 19 + Express)</option>
               <option value="n8n-master">
                 n8n-master (C:\Users\jjqlql\Desktop\REELS FACTORY\...\n8n-master)
               </option>
@@ -605,9 +606,11 @@ export function DevStudioModule({
         )}
       </section>
 
-      {/* TAB 1: AI CODE GENERATOR & LIVE INSTALL */}
+      {/* TAB 1: FULL-APP LIVE IDE + AI CODE GENERATOR */}
       {tab === 'codegen' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          <LiveAppIdePanel onStatus={(msg) => setNotice(msg)} />
+
           <form
             onSubmit={handleGenerateCode}
             className="rounded-2xl border border-white/10 bg-[#140F12] p-5 space-y-3"

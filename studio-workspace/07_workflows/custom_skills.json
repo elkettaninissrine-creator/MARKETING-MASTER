@@ -238,5 +238,61 @@
     "description": "Calcule automatiquement la taille de lot selon le risque % (1R), gère le levier et le journal Excel.",
     "promptSnippet": "Ne dépasse jamais le risque max par trade, vérifie la liquidité Binance/KuCoin et journalise chaque ordre avec Stop-Loss obligatoire.",
     "active": true
+  },
+  {
+    "id": "meta-tiktok-auto-scaling",
+    "name": "Auto-Scaling & Règles Stop-Loss Media Buying (CBO/ABO)",
+    "category": "Marketing",
+    "description": "Surveillance continue des métriques publicitaires, coupe auto sur CPA élevé et scaling progressif du budget.",
+    "promptSnippet": "Applique les règles de media buying 2027 : coupe publicitaire dès que CPA > seuil toléré, et scaling du budget de +20% toutes les 24h si ROAS > 3.5x.",
+    "active": true
+  },
+  {
+    "id": "coinmarketcap-bubbles-momentum",
+    "name": "Détection Momentum Crypto Bubbles & Dominance CMC",
+    "category": "Custom",
+    "description": "Filtre les altcoins en rupture de volatilité, dominance Bitcoin et flux de capitaux sur 24h et 7 jours.",
+    "promptSnippet": "Analyse la taille et la couleur des bulles de marché, détecte les anomalies de volume 24h et propose des setups de continuation ou de retournement.",
+    "active": true
+  },
+  {
+    "id": "threejs-pbr-blender-python",
+    "name": "Modélisation PBR Three.js & Script d’Automatisation Blender 4.3",
+    "category": "Custom",
+    "description": "Génère du code WebGL PBR (métal, verre, néon) et des scripts Python d’export packshot 3D pour Blender.",
+    "promptSnippet": "Conçois des matériaux PBR photoréalistes pour Three.js et génère un script Python Blender 4.3 prêt à exécuter pour animer une rotation caméra 360°.",
+    "active": true
+  },
+  {
+    "id": "android-adb-scrcpy-bridge",
+    "name": "Pont ADB Wi-Fi & Configuration Émulateur Android 15",
+    "category": "Dev",
+    "description": "Automatise les commandes ADB, le pairing sans fil port 5555, le miroir Scrcpy et l’installation de packages APK.",
+    "promptSnippet": "Génère les commandes adb connect, scrcpy --max-fps 60 et le transfert de fichiers 02_videos/ vers le stockage interne Android /sdcard/Movies/.",
+    "active": true
+  },
+  {
+    "id": "davinci-fcpxml-lut-grading",
+    "name": "Conformation Timeline DaVinci Resolve 19 (.FCPXML 1.10) & LUTs",
+    "category": "Montage",
+    "description": "Prépare l’export XML multi-pistes, les correspondances colorimétriques et les LUTs 3D .cube pour DaVinci.",
+    "promptSnippet": "Structure la timeline en XML 1.10 avec balises sequence, clipitem, timecode 30fps et association du LUT cinéma Blackmagic Gen 5.",
+    "active": true
+  },
+  {
+    "id": "clickup-sprint-hybride",
+    "name": "Gestion de Sprints Mixtes (Équipes Humaines + Agents IA)",
+    "category": "Bureautique",
+    "description": "Découpage d’épiques en user stories, priorités MoSCoW et assignation intelligente aux agents spécialisés.",
+    "promptSnippet": "Décompose le projet en sprints d’une semaine, attribue les tâches aux rôles IA ou humains et définis les critères d’acceptation (DoD).",
+    "active": true
+  },
+  {
+    "id": "call-center-darija-fr",
+    "name": "Prospection & Télévente Bilingue Français / Darija Marocaine",
+    "category": "Copywriting",
+    "description": "Scripts conversationnels oraux naturels pour téléconseillers et agents IA avec gestion des objections COD.",
+    "promptSnippet": "Rédige des répliques naturelles en Darija phonétique et Français commercial pour lever les doutes sur la qualité, le paiement à la livraison et les délais.",
+    "active": true
   }
 ]

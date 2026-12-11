@@ -1,0 +1,67 @@
+{
+  "prompt": "Parfum ambré de luxe",
+  "inputMode": "idea",
+  "stockQuery": "Parfum ambré luxe",
+  "videoUrl": "/studio-workspace/06_exports/lot2_hook_demo_1797027681419.mp4",
+  "filename": "lot2_hook_demo_1797027681419.mp4",
+  "format": "9:16",
+  "exportQuality": "720p",
+  "durationSec": 6,
+  "engine": "Pexels HD (5 clips) + FFmpeg xfade (9:16 720p)",
+  "sourceBranch": "pexels",
+  "scenesAssembled": 5,
+  "transitionsApplied": 4,
+  "captions": {
+    "applied": true,
+    "count": 5,
+    "style": "tiktok-reels-safe-zone"
+  },
+  "hookVariationLabel": "Variation 2 · Hook Démo",
+  "verification": {
+    "exists": true,
+    "filePath": "/app/applet/studio-workspace/06_exports/lot2_hook_demo_1797027681419.mp4",
+    "sizeBytes": 1622754,
+    "durationSec": 6,
+    "width": 720,
+    "height": 1280,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "hasAudio": true
+  },
+  "voiceover": {
+    "requested": false,
+    "engineUsed": "none",
+    "detail": "Voix-off désactivée."
+  },
+  "music": {
+    "mode": "energetic",
+    "applied": true
+  },
+  "fallbackTrace": [
+    {
+      "branch": "comfyui",
+      "status": "fallback",
+      "detail": "ComfyUI hors ligne sur http://127.0.0.1:8188 (< 1.5s) → bascule vers Médias Locaux / Pexels.",
+      "latencyMs": 1
+    },
+    {
+      "branch": "local",
+      "status": "fallback",
+      "detail": "Aucun média local exploitable dans E:\\MARKETING-MASTER\\modules\\video-ai-repos ou studio-workspace → bascule Pexels HD / FFmpeg.",
+      "latencyMs": 1
+    },
+    {
+      "branch": "pexels",
+      "status": "ok",
+      "detail": "5 clip(s) HD distincts téléchargés & vérifiés (13445 Ko, requête \"Parfum ambré luxe\").",
+      "latencyMs": 2173
+    },
+    {
+      "branch": "ffmpeg_assembly",
+      "status": "ok",
+      "detail": "MP4 validé par ffprobe (5 scènes · 4 transitions xfade · 5 sous-titres safe-zone) : 720x1280, 6s, 1585 Ko (h264/aac).",
+      "latencyMs": 3824
+    }
+  ],
+  "createdAt": "2026-12-11T22:21:25.243Z"
+}

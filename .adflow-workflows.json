@@ -3,7 +3,7 @@
     "id": "tpl-shorts-factory",
     "name": "Usine à Shorts 100 % Autonome",
     "description": "Topic Queue → 5 Scripts (Free LLM) → Voice Over WAV → Pack 6 Plateformes → Montage 9:16 → Publish",
-    "isActive": false,
+    "isActive": true,
     "intervalHours": 6,
     "nodes": [
       {
@@ -119,10 +119,10 @@
       }
     ],
     "lastRunAt": "2026-12-09T17:55:45.115Z",
-    "nextRunAt": null,
+    "nextRunAt": "2026-12-12T02:22:46.202Z",
     "runCount": 2,
     "createdAt": "2026-12-09T15:49:55.199Z",
-    "updatedAt": "2026-12-09T15:49:55.199Z"
+    "updatedAt": "2026-12-11T20:22:46.202Z"
   },
   {
     "id": "tpl-shorts-splitter",

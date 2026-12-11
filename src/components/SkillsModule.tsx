@@ -6,10 +6,12 @@ import {
   Download,
   Edit3,
   FileUp,
+  FolderOpen,
   Loader2,
   Play,
   Plus,
   Power,
+  RefreshCw,
   Save,
   Search,
   Sparkles,
@@ -25,6 +27,7 @@ import {
   importAdminSkillsApi,
   runFreeLlmPrompt,
   seedProSkillsPackApi,
+  syncExternalSkillsFolderApi,
   updateAdminSkillApi,
 } from '../services/studioApi';
 
@@ -42,6 +45,7 @@ const CATEGORIES = [
 
 export function SkillsModule() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const [skills, setSkills] = useState<AdminSkill[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +66,12 @@ export function SkillsModule() {
   const [importText, setImportText] = useState('');
   const [importDefaultCat, setImportDefaultCat] = useState('Voix IA');
   const [importing, setImporting] = useState(false);
+
+  // External SKILLLS folder sync state
+  const [skillsFolderPath, setSkillsFolderPath] = useState(
+    'C:\\Users\\jjqlql\\Desktop\\REELS FACTORY\\SKILLLS'
+  );
+  const [syncingFolder, setSyncingFolder] = useState(false);
 
   // Inline editing state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -157,6 +167,66 @@ export function SkillsModule() {
       setError(err instanceof Error ? err.message : 'Erreur chargement Pack Pro.');
     } finally {
       setSeedingPack(false);
+    }
+  };
+
+  const handleSyncExternalSkillsFolder = async () => {
+    setSyncingFolder(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await syncExternalSkillsFolderApi({ folderPath: skillsFolderPath.trim() });
+      setSkills(res.skills);
+      if (res.pathExists) {
+        setNotice(
+          `Dossier SKILLLS synchronisé (${res.scannedPath}) : +${res.addedCount} nouveau(x), ${res.updatedCount} mis à jour (${res.externalSkillsCount} skills externes actifs pour le Copilote).`
+        );
+      } else {
+        setNotice(
+          `Chemin Windows local non accessible depuis le cloud (${res.scannedPath}). Cliquez sur "Importer Dossier SKILLLS (Navigateur)" juste à côté pour charger vos fichiers immédiatement, ou lancez HEYDERN sur votre PC !`
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur synchronisation dossier SKILLLS.');
+    } finally {
+      setSyncingFolder(false);
+    }
+  };
+
+  const handleBrowserFolderUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files || []);
+    if (fileList.length === 0) return;
+    setSyncingFolder(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const supported = fileList.filter((f) =>
+        /\.(md|txt|json|yaml|yml|py|ts|js|mjs|cjs|prompt)$/i.test(f.name) && f.size <= 512 * 1024
+      );
+      const payloadFiles = await Promise.all(
+        supported.slice(0, 120).map(async (f) => ({
+          name: f.name,
+          relativePath: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
+          content: await f.text(),
+        }))
+      );
+      if (payloadFiles.length === 0) {
+        setError('Aucun fichier skill compatible (.md, .json, .yaml, .txt, .py, .ts) détecté dans ce dossier.');
+        return;
+      }
+      const res = await syncExternalSkillsFolderApi({
+        folderPath: skillsFolderPath,
+        uploadedFiles: payloadFiles,
+      });
+      setSkills(res.skills);
+      setNotice(
+        `${payloadFiles.length} fichier(s) SKILLLS analysé(s) : +${res.addedCount} ajouté(s), ${res.updatedCount} mis à jour et injectés automatiquement dans le Super-Agent Copilote !`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur import dossier SKILLLS.');
+    } finally {
+      setSyncingFolder(false);
+      e.target.value = '';
     }
   };
 
@@ -393,6 +463,62 @@ export function SkillsModule() {
           <Sparkles className="h-3.5 w-3.5" />
           <span>Filtrer les 8 Skills marketingskills-main</span>
         </button>
+      </div>
+
+      {/* External REELS FACTORY SKILLLS Folder Auto-Importer & Copilot Injector */}
+      <div className="rounded-2xl border border-[#E11D64]/35 bg-[#140F12] p-4 space-y-3">
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          webkitdirectory=""
+          onChange={(e) => void handleBrowserFolderUpload(e)}
+          className="hidden"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex rounded bg-emerald-500/15 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                Auto-Injector Copilote Actif
+              </span>
+              <span className="text-xs font-bold text-white">
+                Synchronisation Dossier Externe SKILLLS (.md, .json, .yaml, .txt, .py, .ts)
+              </span>
+            </div>
+            <p className="text-xs text-[#A896A0]">
+              Scanne récursivement votre dossier local <code className="text-[#E7C796]">SKILLLS</code> vers <code className="text-[#E7C796]">modules/skills-registry/custom_reels_factory_skills.json</code> et injecte automatiquement les 1 à 3 skills les plus pertinents dans chaque réponse du Copilote.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingFolder}
+              onClick={() => void handleSyncExternalSkillsFolder()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E11D64] px-3.5 text-xs font-semibold text-white hover:bg-[#C81757] disabled:opacity-50 cursor-pointer"
+            >
+              {syncingFolder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              <span>Synchroniser le dossier SKILLLS</span>
+            </button>
+            <button
+              type="button"
+              disabled={syncingFolder}
+              onClick={() => folderInputRef.current?.click()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E7C796]/45 bg-[#1B1418] px-3.5 text-xs font-semibold text-[#E7C796] hover:bg-[#E7C796]/10 disabled:opacity-50 cursor-pointer"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>Importer Dossier SKILLLS (Navigateur)</span>
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={skillsFolderPath}
+            onChange={(e) => setSkillsFolderPath(e.target.value)}
+            placeholder="C:\Users\jjqlql\Desktop\REELS FACTORY\SKILLLS"
+            className="h-9 flex-1 min-w-[260px] rounded-lg border border-white/12 bg-[#0D0B0E] px-3 font-mono text-xs text-[#E7C796] focus:border-[#E11D64] focus:outline-none"
+          />
+        </div>
       </div>
 
       {/* Paste / Bulk Import Drawer */}

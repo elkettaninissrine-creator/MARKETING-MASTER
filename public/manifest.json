@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "HEYDERN",
-  "short_name": "HEYDERN",
-  "description": "HEYDERN — AI Video, Streaming & Business Studio : génération vidéo illimitée, FilmCraft-Lite, DaVinci Resolve 19, Studio Live, Media Buying, WA Sender, Google Maps Leads & Business OS.",
+  "name": "HIDERN V1",
+  "short_name": "HIDERN V1",
+  "description": "HIDERN V1 — AI Video, Streaming & Business Studio : génération vidéo illimitée, FilmCraft-Lite, DaVinci Resolve 19, Studio Live, Media Buying, WA Sender, Google Maps Leads & Business OS.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,6 +10,12 @@
   "theme_color": "#0D0B0E",
   "background_color": "#0D0B0E",
   "icons": [
+    {
+      "src": "/hidern-v1-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
     {
       "src": "/pwa-192x192.png",
       "sizes": "192x192",

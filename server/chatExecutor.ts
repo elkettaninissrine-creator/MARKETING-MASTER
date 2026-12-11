@@ -29,14 +29,12 @@ import {
   saveTextToWorkspaceFolder,
 } from './workspaceFolders.ts';
 import { searchPexelsVideo } from './comfyUiClient.ts';
+import { matchRelevantSkillsForPrompt } from './externalSkillsLoader.ts';
+import { analyzeNeedAndRecommend, RecommendedResource } from './needRecommender.ts';
+import { getUnifiedAgentById } from './agentRegistry.ts';
+import { AdminSkillLike, buildUnifiedSkillsCatalog } from './commandBarRegistry.ts';
 
-export type AgentRoleId =
-  | 'ceo'
-  | 'video_director'
-  | 'copywriter'
-  | 'voice_producer'
-  | 'media_buyer'
-  | 'file_architect';
+export type AgentRoleId = string;
 
 export interface ExecutedActionResult {
   action: string;
@@ -136,39 +134,6 @@ const ALL_10_PLATFORMS: PublishPlatformId[] = [
   'telegram',
 ];
 
-const AGENT_ROLE_PERSONAS: Record<AgentRoleId, { title: string; focus: string }> = {
-  ceo: {
-    title: 'Super-Agent CEO Exécutif (Tout-en-Un)',
-    focus:
-      'Orchestre simultanément scripts, vidéos en lot illimité, voix clonée ElevenLabs/AI Studio, montage Pro, workflows n8n, 12 dossiers et publication autonome sur les 10 réseaux sociaux.',
-  },
-  video_director: {
-    title: 'Agent Directeur Vidéo & Montage Illimité',
-    focus:
-      'Spécialiste montage vidéo sans limite, variations en lot (batch_generate_videos), durées personnalisées, formats 9:16/4:5/1:1/16:9, Éditeur Studio & Éditeur Pro FilmCraft.',
-  },
-  copywriter: {
-    title: 'Agent Copywriter Viral FR / Darija / EN',
-    focus:
-      'Rédige des hooks 0-3s ultra-convertisseurs, séries illimitées de scripts (5 à 20+ angles), offres irrésistibles et légendes sur-mesure pour chaque réseau.',
-  },
-  voice_producer: {
-    title: 'Agent Producteur Voix & ElevenLabs',
-    focus:
-      'Gère le clonage vocal, la synthèse ElevenLabs (voix ukQHnED2bxj4q088aPco) et Google AI Studio TTS gratuit, et charge automatiquement les pistes audio dans 05_audio/ et l’Éditeur.',
-  },
-  media_buyer: {
-    title: 'Agent Media Buyer & Publieur 10 Réseaux',
-    focus:
-      'Planifie et publie de façon 100% autonome (auto_plan_10_networks) sur Facebook, Instagram, TikTok, YouTube, WhatsApp, Snapchat, LinkedIn, X, Pinterest et Telegram avec formats Reels/Stories/Ads.',
-  },
-  file_architect: {
-    title: 'Agent Architecte Fichiers, Projets & Workflows',
-    focus:
-      'Organise les 12 dossiers automatiques (01_images → 12_imports_pc), sauvegarde projets dans 08_projets/, templates dans 11_templates/ et exporte les workflows n8n dans 07_workflows/.',
-  },
-};
-
 export async function executeChatCommand(options: {
   message: string;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -180,6 +145,10 @@ export async function executeChatCommand(options: {
     script?: Record<string, unknown>;
   };
   preferredProvider?: FreeProviderId;
+  selectedModelId?: string;
+  selectedMediaEngine?: string;
+  activeSkills?: string[];
+  studioSkillsCatalog?: AdminSkillLike[];
   agentRole?: AgentRoleId;
 }): Promise<{
   reply: string;
@@ -187,12 +156,28 @@ export async function executeChatCommand(options: {
   guidanceSteps: GuidanceStep[];
   clientDirectives: ChatClientDirectives;
   agentRole: AgentRoleId;
-  meta: { providerName: string; model: string; latencyMs: number };
+  meta: {
+    providerName: string;
+    model: string;
+    latencyMs: number;
+    agentName?: string;
+    agentCategory?: string;
+    selectedModelId?: string;
+    selectedMediaEngine?: string;
+    fallbackChain?: string[];
+    activatedSkills?: string[];
+    recommendedResources?: RecommendedResource[];
+  };
 }> {
-  const provider = options.preferredProvider || 'auto';
-  const role: AgentRoleId =
-    options.agentRole && options.agentRole in AGENT_ROLE_PERSONAS ? options.agentRole : 'ceo';
-  const persona = AGENT_ROLE_PERSONAS[role];
+  const activeAgent = getUnifiedAgentById(options.agentRole);
+  const role: AgentRoleId = activeAgent.id;
+  // Always honor selected LLM provider with automatic multi-LLM fallback on quota/error
+  const provider: FreeProviderId =
+    options.preferredProvider && options.preferredProvider !== 'auto'
+      ? options.preferredProvider
+      : activeAgent.provider || 'auto';
+  const selectedMediaEngine = options.selectedMediaEngine?.trim() || '';
+  const selectedModelId = options.selectedModelId?.trim() || provider;
 
   const projectBrief = options.activeProject?.brief || {};
   const defaultTopic = projectBrief.productName || options.activeProject?.name || '';
@@ -214,8 +199,15 @@ export async function executeChatCommand(options: {
     engine: v.engine,
   }));
 
-  const systemInstruction = `Tu es ${persona.title} au sein de ${APP_BRAND_NAME}.
-Spécialité active : ${persona.focus}
+  const allowedToolsLine =
+    activeAgent.allowedTools.length > 0
+      ? activeAgent.allowedTools.join(', ')
+      : 'tous les outils live du studio';
+
+  const systemInstruction = `Tu es ${activeAgent.name} (${activeAgent.category}) au sein de ${APP_BRAND_NAME}.
+Rôle actif : ${activeAgent.role}
+Instructions expert : ${activeAgent.systemPrompt}
+Outils prioritaires autorisés : ${allowedToolsLine}
 L'utilisateur te parle (voix, texte, Telegram ou WhatsApp, en français, darija marocain ou anglais) : tu EXÉCUTES réellement et sans limite ses demandes en enchaînant automatiquement tous les outils nécessaires, ET tu le guides vers la prochaine étape la plus rentable !
 
 Tu DOIS répondre STRICTEMENT en JSON valide :
@@ -267,6 +259,54 @@ Contexte live de ${APP_BRAND_NAME} :
 - Publications programmées : ${existingScheduleCount}
 - Règle d'or : Ne te contente JAMAIS de parler — EXÉCUTE réellement un maximum d'actions utiles dans "actions" et propose 2 à 3 "guidanceSteps" cliquables.`;
 
+  const allCatalogSkills = buildUnifiedSkillsCatalog(options.studioSkillsCatalog || []);
+  const requestedSkillTokens = Array.isArray(options.activeSkills)
+    ? options.activeSkills.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+  const explicitlySelectedSkills = allCatalogSkills.filter(
+    (s) =>
+      requestedSkillTokens.includes(s.id) ||
+      requestedSkillTokens.some((tok) => tok.toLowerCase() === s.name.toLowerCase())
+  );
+
+  const matchedSkills = matchRelevantSkillsForPrompt(options.message, [], 3);
+  const combinedSkillBlocks: Array<{ name: string; category: string; instructions: string }> = [];
+  const seenSkillNames = new Set<string>();
+
+  for (const s of explicitlySelectedSkills) {
+    seenSkillNames.add(s.name.toLowerCase());
+    combinedSkillBlocks.push({
+      name: s.name,
+      category: s.category,
+      instructions: s.promptSnippet || s.description,
+    });
+  }
+  for (const s of matchedSkills) {
+    if (!seenSkillNames.has(s.name.toLowerCase())) {
+      seenSkillNames.add(s.name.toLowerCase());
+      combinedSkillBlocks.push({
+        name: s.name,
+        category: s.category,
+        instructions: s.instructions,
+      });
+    }
+  }
+
+  const mediaEngineDirective = selectedMediaEngine
+    ? `\n\nMoteur Média / Production prioritaire sélectionné par l'utilisateur : ${selectedMediaEngine.toUpperCase()} (si le service local est hors ligne ou quota atteint, appliquer automatiquement la bascule fallback ComfyUI -> Pexels -> médias locaux -> FFmpeg MP4 garanti).`
+    : '';
+
+  const enrichedSystemInstruction =
+    combinedSkillBlocks.length > 0 || mediaEngineDirective
+      ? `${systemInstruction}${mediaEngineDirective}${
+          combinedSkillBlocks.length > 0
+            ? `\n\nSkills actifs imposés pour cette exécution (${combinedSkillBlocks.map((s) => s.name).join(', ')}) :\n${combinedSkillBlocks
+                .map((s) => `- [${s.name} · ${s.category}]: ${s.instructions}`)
+                .join('\n')}`
+            : ''
+        }`
+      : systemInstruction;
+
   const historyText = (options.history || [])
     .slice(-10)
     .map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Agent'}: ${m.content}`)
@@ -275,7 +315,7 @@ Contexte live de ${APP_BRAND_NAME} :
   const planRes = await generateWithFreeRouter({
     preferredProvider: provider,
     expectJson: true,
-    systemInstruction,
+    systemInstruction: enrichedSystemInstruction,
     prompt: `${historyText ? `Historique récent :\n${historyText}\n\n` : ''}Ordre utilisateur :\n${options.message}`,
   });
 
@@ -454,7 +494,10 @@ Create exactly ${count} professional cinematic video scripts optimized for high-
             : p.useClonedVoice === true || localVoices.length > 0
             ? localVoices[0]?.id
             : undefined;
-        const engine = p.engine === 'elevenlabs' ? 'elevenlabs' : 'aistudio';
+        const engine =
+          p.engine === 'elevenlabs' || selectedMediaEngine === 'elevenlabs'
+            ? 'elevenlabs'
+            : 'aistudio';
         const voiceName = typeof p.voiceName === 'string' ? p.voiceName : 'Kore';
 
         const audio = await synthesizeWithVoiceEngine({
@@ -849,12 +892,14 @@ Create exactly ${count} professional cinematic video scripts optimized for high-
           },
         ];
 
+  const recommendedResources = analyzeNeedAndRecommend(options.message, 4);
+
   return {
     reply:
       plan.reply ||
       (executedActions.length > 0
-        ? 'Mission exécutée ! Toutes vos actions ont été appliquées dans HEYDERN.'
-        : `Je suis ${persona.title} (${APP_BRAND_NAME}). Donnez-moi un ordre vocal ou écrit : je génère vos vidéos sans limite, clone votre voix, organise vos 12 dossiers et publie sur les 10 réseaux.`),
+        ? 'Mission exécutée ! Toutes vos actions ont été appliquées dans HIDERN V1.'
+        : `Je suis ${activeAgent.name} (${APP_BRAND_NAME}). Donnez-moi un ordre vocal ou écrit : je génère vos vidéos sans limite, clone votre voix, organise vos 12 dossiers et publie sur les 10 réseaux.`),
     executedActions,
     guidanceSteps,
     clientDirectives,
@@ -863,6 +908,13 @@ Create exactly ${count} professional cinematic video scripts optimized for high-
       providerName: planRes.providerName,
       model: planRes.model,
       latencyMs: planRes.latencyMs,
+      agentName: activeAgent.name,
+      agentCategory: activeAgent.category,
+      selectedModelId,
+      selectedMediaEngine: selectedMediaEngine || undefined,
+      fallbackChain: planRes.fallbackChain,
+      activatedSkills: combinedSkillBlocks.map((s) => s.name),
+      recommendedResources,
     },
   };
 }

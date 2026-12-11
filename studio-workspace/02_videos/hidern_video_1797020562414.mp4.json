@@ -1,0 +1,53 @@
+{
+  "prompt": "Parfum luxe ambre doré cinématique 9:16",
+  "inputMode": "idea",
+  "stockQuery": "Parfum luxe ambre doré cinématique",
+  "videoUrl": "/studio-workspace/02_videos/hidern_video_1797020562414.mp4",
+  "filename": "hidern_video_1797020562414.mp4",
+  "format": "9:16",
+  "exportQuality": "720p",
+  "durationSec": 5,
+  "engine": "Pexels HD Video + FFmpeg (9:16 720p)",
+  "sourceBranch": "pexels",
+  "verification": {
+    "exists": true,
+    "filePath": "/app/applet/studio-workspace/02_videos/hidern_video_1797020562414.mp4",
+    "sizeBytes": 401873,
+    "durationSec": 5,
+    "width": 720,
+    "height": 1280,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "hasAudio": true
+  },
+  "voiceover": {
+    "requested": false,
+    "engineUsed": "none",
+    "detail": "Voix-off désactivée."
+  },
+  "music": {
+    "mode": "none",
+    "applied": false
+  },
+  "fallbackTrace": [
+    {
+      "branch": "comfyui",
+      "status": "fallback",
+      "detail": "ComfyUI hors ligne sur http://127.0.0.1:8188 → bascule vers Pexels / Médias Locaux.",
+      "latencyMs": 3
+    },
+    {
+      "branch": "pexels",
+      "status": "ok",
+      "detail": "Clip HD téléchargé & vérifié (3947 Ko, requête \"Parfum luxe ambre doré cinématique\").",
+      "latencyMs": 1524
+    },
+    {
+      "branch": "ffmpeg_assembly",
+      "status": "ok",
+      "detail": "MP4 validé par ffprobe : 720x1280, 5s, 392 Ko (h264/aac).",
+      "latencyMs": 2158
+    }
+  ],
+  "createdAt": "2026-12-11T20:22:44.572Z"
+}

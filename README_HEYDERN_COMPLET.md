@@ -1,6 +1,18 @@
-# HEYDERN — Manuel Officiel & Documentation Complète de la Suite
+# HEYDERN v1 — Manuel Officiel & Documentation Complète de la Suite
 
 > **Suite Tout-en-Un 100 % opérationnelle : Comptes Multi-Utilisateurs (Firebase + Local), 5 Catégories Métier, Copilote IA Multi-Rôles, 5 Scripts Viraux Simultanés (Hooks 0-3s, Clonage Vocal FR/Darija/EN), Éditeur Rapide Lot Illimité, Éditeur Pro FilmCraft-Lite (`E:\FilmCraft-Lite`), DaVinci Resolve Studio 19 (Cut, Color, Deliver, FCPXML 1.10, LUTs .cube), Studio 3D Three.js WebGL PBR & Script Blender 4.3 Python, Studio Live Streaming WebRTC PiP & Téléprompteur IA, Hub Gaming 16 Plateformes & obs-studio-master (WebSocket 4455), Émulateur Android 15 Tactile 9:16 & Pont Smartphone sans fil (ADB Wi-Fi, Scrcpy 60 FPS, sync 02_videos/), Hub Bureautique Word (.docx) & Excel (.xlsx) + Google Workspace OAuth2 (Drive, Docs, Sheets), Pipeline CRM Commercial Kanban 5 colonnes & Devis .docx 1-clic, WA Sender Pro (17 outils WhatsApp complets, envoi multimédia vidéo/audio/photos/PDF) + Prospection Google Maps Places API (New), Pilote Publicitaire Media Buying Autonome (Meta Ads CBO/ABO, TikTok Spark Ads, Google Ads 9:16, Auto-Stop Loss CPA), Veille Marché Gemini Google Search Grounding temps réel, Terminal Finance & Trading Quant SMC (Order Blocks, Risk/Reward 1:2.8, journal XLSX, Binance Spot & Futures, MT5, TradingView), CoinMarketCap Pro & Crypto Bubbles 2.5D physiques, ClickUp Clone Hybride Humains + Agents IA, RH Salariés & Contrats, Call Center ML Darija/FR/EN, Business OS Trésorerie & Facturation, Générateur de Landing Pages, Cerveau ML adaptatif (`personal_ml_memory.json`), Super-Agents IA, Bibliothèque de Skills (marketingskills-main 24+ playbooks), Monorepo n8n-master (Port 5678, Custom Node `HeydernMaster.node.ts`), Dev Studio Copilot, Télécommande Vocale Telegram/WhatsApp, Pont PC 8765, Installateur 1-Clic `INSTALL_HEYDERN_PC.bat` sur disque `E:\` (Ollama qwen3:8b local sans Docker), 16 FreeLLM + API UNI, Audit E2E 7 Missions et Kit de Livraison 3 Plateformes (Web PWA, Windows `.EXE` Electron, Android `.APK` Capacitor).**
+
+---
+
+## Captures d'Écran de l'Application (HEYDERN v1)
+
+![HEYDERN v1 — Studio de Création & Montage Vidéo IA](docs/screenshots/heydern-v1-editor-studio.jpg)
+
+| Super-Agent Copilote & Auto-Router 16 LLM | Éditeur Pro Multi-Pistes & Studio 3D |
+| :---: | :---: |
+| ![HEYDERN v1 — Copilote & Auto-Router](docs/screenshots/heydern-v1-copilot-router.jpg) | ![HEYDERN v1 — Éditeur Pro](docs/screenshots/heydern-v1-pro-editor.jpg) |
+
+![HEYDERN v1 — Hub d'Intégrations API & Modules Locaux](docs/screenshots/heydern-v1-integrations-hub.jpg)
 
 ---
 

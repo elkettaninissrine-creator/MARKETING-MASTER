@@ -152,6 +152,8 @@ export interface CampaignProject {
   pacing: AdPacing;
   customDurationSec?: number;
   exportQuality?: VideoExportQuality;
+  voiceEngine?: 'elevenlabs' | 'aistudio';
+  musicMode?: 'none' | 'luxury' | 'energetic' | 'ambient';
   videoSrc: string | null;
   audioSrc: string | null;
   logoSrc: string | null;

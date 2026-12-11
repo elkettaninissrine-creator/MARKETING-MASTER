@@ -1,0 +1,53 @@
+{
+  "prompt": "Zoom cinématique produit",
+  "inputMode": "idea",
+  "stockQuery": "Zoom cinématique produit",
+  "videoUrl": "/studio-workspace/02_videos/hidern_video_1797020566645.mp4",
+  "filename": "hidern_video_1797020566645.mp4",
+  "format": "9:16",
+  "exportQuality": "720p",
+  "durationSec": 4,
+  "engine": "Pexels HD Video + FFmpeg (9:16 720p)",
+  "sourceBranch": "pexels",
+  "verification": {
+    "exists": true,
+    "filePath": "/app/applet/studio-workspace/02_videos/hidern_video_1797020566645.mp4",
+    "sizeBytes": 213190,
+    "durationSec": 4,
+    "width": 720,
+    "height": 1280,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "hasAudio": true
+  },
+  "voiceover": {
+    "requested": false,
+    "engineUsed": "none",
+    "detail": "Voix-off désactivée."
+  },
+  "music": {
+    "mode": "none",
+    "applied": false
+  },
+  "fallbackTrace": [
+    {
+      "branch": "comfyui",
+      "status": "fallback",
+      "detail": "ComfyUI hors ligne sur http://127.0.0.1:8188 → bascule vers Pexels / Médias Locaux.",
+      "latencyMs": 2
+    },
+    {
+      "branch": "pexels",
+      "status": "ok",
+      "detail": "Clip HD téléchargé & vérifié (886 Ko, requête \"Zoom cinématique produit\").",
+      "latencyMs": 1715
+    },
+    {
+      "branch": "ffmpeg_assembly",
+      "status": "ok",
+      "detail": "MP4 validé par ffprobe : 720x1280, 4s, 208 Ko (h264/aac).",
+      "latencyMs": 1220
+    }
+  ],
+  "createdAt": "2026-12-11T20:22:47.865Z"
+}

@@ -73,6 +73,8 @@ import { SOCIAL_PLATFORM_META, SocialConnectionsPanel } from './SocialConnection
 import { MobileAgentBridgePanel } from './MobileAgentBridgePanel';
 import { UniApiAndSpecializedLinksPanel } from './UniApiAndSpecializedLinksPanel';
 import { LocalModulesHubPanel } from './LocalModulesHubPanel';
+import { EcosystemDirectoryPanel } from './EcosystemDirectoryPanel';
+import { AllEnvIntegrationsMatrix } from './AllEnvIntegrationsMatrix';
 
 interface StepApiIntegrationsProps {
   selectedProvider: FreeProviderId;
@@ -90,7 +92,8 @@ type IntegrationTab =
   | 'social'
   | 'prompts'
   | 'folders'
-  | 'local-modules';
+  | 'local-modules'
+  | 'ecosystem-hub';
 
 const QUICK_PROMPTS = [
   {
@@ -563,10 +566,10 @@ export function StepApiIntegrations({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#E7C796] mb-1.5">
-            HEYDERN · {activeProvidersCount} LLM actifs · 10 Réseaux · {folders.length || 12} dossiers auto-créés
+            HIDERN V1 · {activeProvidersCount} LLM actifs · APIs · Workflows · Skills · Agents · Apps · 10 Réseaux · {folders.length || 12} dossiers PC
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-white tracking-tight text-balance">
-            API Free LLM, ElevenLabs, 10 Réseaux & 12 Dossiers PC
+            Intégrations Total — APIs, Workflows, Skills, Agents &amp; Apps
           </h1>
         </div>
 
@@ -709,6 +712,7 @@ export function StepApiIntegrations({
             { id: 'prompts', label: '7. Console Prompts (04_prompts)', icon: MessageSquare },
             { id: 'folders', label: `8. Dossiers App (${folders.length || 12}) & Sync PC`, icon: FolderOpen },
             { id: 'local-modules', label: '9. 📦 Modules Locaux (12)', icon: Box },
+            { id: 'ecosystem-hub', label: '10. Catalogue Officiel & GitHub', icon: Globe },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -957,6 +961,9 @@ export function StepApiIntegrations({
               </table>
             </div>
           </div>
+
+          {/* Complete 40-Variable API & Liaisons Matrix (Links + Live Status + Test Button) */}
+          <AllEnvIntegrationsMatrix />
 
           {/* Dedicated ElevenLabs & Google AI Studio Voice Integration Card */}
           <div className="rounded-xl bg-[#140F12] border border-[#E11D64]/35 p-6 space-y-5">
@@ -1825,6 +1832,13 @@ export function StepApiIntegrations({
       {activeTab === 'local-modules' && (
         <div className="space-y-6">
           <LocalModulesHubPanel />
+        </div>
+      )}
+
+      {/* TAB 10: OFFICIAL RESOURCE, FREE LLMS, GITHUB & SKILLS DIRECTORY */}
+      {activeTab === 'ecosystem-hub' && (
+        <div className="space-y-6">
+          <EcosystemDirectoryPanel />
         </div>
       )}
 

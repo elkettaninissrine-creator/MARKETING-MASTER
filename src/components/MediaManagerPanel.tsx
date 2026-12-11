@@ -1259,8 +1259,12 @@ export function MediaManagerPanel({
                     onChange={(e) => setVideoEngine(e.target.value)}
                     className="h-9 w-full rounded-lg border border-white/12 bg-[#0D0B0E] px-2.5 text-xs text-white focus:border-[#F59E0B] focus:outline-none"
                   >
-                    <option value="auto">Auto (Wan2.1 Motion / High-Res)</option>
+                    <option value="auto">Auto (Veo 2 / Seedance / ComfyUI / Pexels)</option>
+                    <option value="veo2">Google Veo 2 (Text / Image-to-Video)</option>
+                    <option value="seedance">Seedance 1.0 Pro (Multimodal)</option>
+                    <option value="comfyui">ComfyUI Local (8188 · Wan2.1 / SVD)</option>
                     <option value="wan2">Wan2.1 14B Local (WanGP 7860)</option>
+                    <option value="pexels">Pexels / Pixabay HD Auto-Match</option>
                     <option value="kling">Kling AI 1.5 Pro</option>
                     <option value="luma">Luma Dream Machine (Ray 2)</option>
                     <option value="runway">Runway Gen-3 Alpha</option>

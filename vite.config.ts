@@ -12,13 +12,13 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: ['hidern-v1-logo.jpg', 'icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'HEYDERN v1',
-          short_name: 'HEYDERN v1',
+          name: 'HIDERN V1',
+          short_name: 'HIDERN V1',
           description:
-            'HEYDERN v1 — AI Video, Streaming & Business Studio : génération et édition vidéo sans limite, Super-Agents IA, FilmCraft-Lite, Studio Live, CRM et publication multi-plateformes.',
+            'HIDERN V1 — AI Video, Streaming & Business Studio : génération et édition vidéo sans limite, Super-Agents IA, FilmCraft-Lite, Studio Live, CRM et publication multi-plateformes.',
           theme_color: '#0D0B0E',
           background_color: '#0D0B0E',
           display: 'standalone',

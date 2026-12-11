@@ -1,6 +1,6 @@
 {
-  "name": "HEYDERN v1",
-  "description": "HEYDERN v1 — AI Video, Streaming & Business Studio : générez et éditez des vidéos publicitaires sans limite avec Super-Agents IA, FilmCraft-Lite, Studio Live, CRM, Media Buying, WA Sender & Google Maps.",
+  "name": "HIDERN V1",
+  "description": "HIDERN V1 — AI Video, Streaming & Business Studio : générez et éditez des vidéos publicitaires sans limite avec Super-Agents IA, FilmCraft-Lite, Studio Live, CRM, Media Buying, WA Sender & Google Maps.",
   "requestFramePermissions": ["camera", "microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

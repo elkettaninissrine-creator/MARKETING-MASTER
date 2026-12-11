@@ -133,7 +133,7 @@ const QUICK_MODULE_JUMPS: Array<{ step: FunnelStep; label: string; desc: string 
   { step: 'account', label: '27. 🔐 Compte & Synchronisation', desc: 'Sauvegardes cloud, exports JSON portables et sessions multi-profils' },
   { step: 'admin', label: '28. 🛠️ Backend Admin & App Builder', desc: 'Branding, navigation, permissions et customisation du système' },
   { step: 'publish', label: '29. 🚀 6. Publier Multi-Réseaux', desc: 'Diffusion 1-clic TikTok, Reels, Shorts, Meta Ads & Marketplaces POD' },
-  { step: 'api', label: '30. 🔌 7. Intégrations API & Plateformes', desc: '12 Dossiers, LLMs, Google Pro, POD, Ads Managers & Transporteurs' },
+  { step: 'api', label: '30. 🔌 7. Intégrations Total', desc: 'APIs, Workflows, Skills, Agents, Apps, 12 Dossiers, LLMs & Plateformes' },
   { step: 'settings', label: '31. ⚙️ Paramètres Master de l’App', desc: 'Réglages globaux, streaming OBS, Cam/Micro, Builder Elementor' },
   { step: 'custom-module', label: '32. 🧩 Modules Custom Live', desc: 'Composants développés sur mesure intégrés directement dans l’interface' },
   { step: 'autopilot', label: '33. 🤖 Workflows Autopilot V2', desc: 'Planificateur automatique de tâches de fond et génération vidéo' },

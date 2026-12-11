@@ -1,13 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bot,
   Briefcase,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Compass,
+  Cpu,
+  ExternalLink,
   Film,
   FolderKanban,
   Headphones,
+  Layers,
   Loader2,
   Megaphone,
   Mic,
@@ -15,11 +20,13 @@ import {
   PenTool,
   Play,
   Plus,
+  Power,
   RotateCcw,
-  Send,
+  Search,
   Sparkles,
   Volume2,
   VolumeX,
+  Wand2,
   X,
   XCircle,
 } from 'lucide-react';
@@ -28,8 +35,14 @@ import {
   ChatClientDirectives,
   executeAiChatCommand,
   ExecutedActionResult,
+  fetchCommandBarRegistryApi,
   FreeProviderId,
   GuidanceStep,
+  RecommendedResourceItem,
+  toggleRegistryAgentApi,
+  UnifiedAgentRegistryItem,
+  UnifiedModelEngineItem,
+  UnifiedSkillCatalogItem,
 } from '../services/studioApi';
 import { CampaignProject } from '../types/campaign';
 
@@ -49,6 +62,7 @@ interface ChatMessage {
   content: string;
   actions?: ExecutedActionResult[];
   guidanceSteps?: GuidanceStep[];
+  recommendedResources?: RecommendedResourceItem[];
   meta?: string;
 }
 
@@ -227,6 +241,20 @@ export function AiActionChatbot({
   };
 
   const [agentRole, setAgentRole] = useState<AgentRoleId>('ceo');
+  const [registryAgents, setRegistryAgents] = useState<UnifiedAgentRegistryItem[]>([]);
+  const [registryModels, setRegistryModels] = useState<UnifiedModelEngineItem[]>([]);
+  const [registrySkills, setRegistrySkills] = useState<UnifiedSkillCatalogItem[]>([]);
+  const [selectedModelId, setSelectedModelId] = useState<string>('auto');
+  const [activeSkillIds, setActiveSkillIds] = useState<string[]>([]);
+  const [showAllAgentsPanel, setShowAllAgentsPanel] = useState(false);
+  const [showModelPopover, setShowModelPopover] = useState(false);
+  const [showSkillsPopover, setShowSkillsPopover] = useState(false);
+  const [agentSearch, setAgentSearch] = useState('');
+  const [modelSearch, setModelSearch] = useState('');
+  const [skillSearch, setSkillSearch] = useState('');
+  const [skillCategoryFilter, setSkillCategoryFilter] = useState<string>('ALL');
+  const [agentCategoryFilter, setAgentCategoryFilter] = useState<string>('ALL');
+  const [togglingAgentId, setTogglingAgentId] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
@@ -241,6 +269,35 @@ export function AiActionChatbot({
   const [messages, setMessages] = useState<ChatMessage[]>(loadSavedMessages);
 
   useEffect(() => {
+    let active = true;
+    fetchCommandBarRegistryApi()
+      .then((data) => {
+        if (!active) return;
+        if (Array.isArray(data.agents) && data.agents.length > 0) {
+          setRegistryAgents(data.agents);
+        }
+        if (Array.isArray(data.models) && data.models.length > 0) {
+          setRegistryModels(data.models);
+        }
+        if (Array.isArray(data.skills) && data.skills.length > 0) {
+          setRegistrySkills(data.skills);
+        }
+      })
+      .catch(() => {
+        // Fallback gracefully to core defaults until backend responds
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selectedProvider && selectedProvider !== 'auto') {
+      setSelectedModelId(`llm:${selectedProvider}`);
+    }
+  }, [selectedProvider]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(messages.slice(-30)));
     } catch {
@@ -252,7 +309,158 @@ export function AiActionChatbot({
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, open]);
 
-  const activePersona = AGENT_PERSONAS.find((p) => p.id === agentRole) || AGENT_PERSONAS[0];
+  const effectiveAgents: UnifiedAgentRegistryItem[] = useMemo(() => {
+    if (registryAgents.length > 0) return registryAgents;
+    return AGENT_PERSONAS.map((p) => ({
+      id: p.id,
+      name: p.title,
+      shortLabel: p.shortLabel,
+      role: p.desc,
+      category: 'Direction & Copilote',
+      provider: 'auto' as FreeProviderId,
+      model: 'gemini-3.5-flash',
+      allowedTools: [],
+      systemPrompt: p.desc,
+      active: true,
+      isBuiltin: true,
+    }));
+  }, [registryAgents]);
+
+  const activeAgentsList = useMemo(
+    () => effectiveAgents.filter((a) => a.active),
+    [effectiveAgents]
+  );
+
+  const agentCategories = useMemo(
+    () => Array.from(new Set(effectiveAgents.map((a) => a.category))),
+    [effectiveAgents]
+  );
+
+  const agentsGroupedByCategory = useMemo(() => {
+    const groups = new Map<string, UnifiedAgentRegistryItem[]>();
+    for (const ag of activeAgentsList) {
+      const cat = ag.category || 'Autres Agents';
+      const list = groups.get(cat) || [];
+      list.push(ag);
+      groups.set(cat, list);
+    }
+    return Array.from(groups.entries());
+  }, [activeAgentsList]);
+
+  const filteredCatalogAgents = useMemo(() => {
+    const q = agentSearch.trim().toLowerCase();
+    return effectiveAgents.filter((ag) => {
+      if (agentCategoryFilter !== 'ALL' && ag.category !== agentCategoryFilter) return false;
+      if (!q) return true;
+      return (
+        ag.name.toLowerCase().includes(q) ||
+        ag.shortLabel.toLowerCase().includes(q) ||
+        ag.role.toLowerCase().includes(q) ||
+        ag.category.toLowerCase().includes(q) ||
+        ag.id.toLowerCase().includes(q)
+      );
+    });
+  }, [effectiveAgents, agentSearch, agentCategoryFilter]);
+
+  const activePersona = useMemo(() => {
+    const fromRegistry = effectiveAgents.find((a) => a.id === agentRole);
+    const coreMatch = AGENT_PERSONAS.find((p) => p.id === agentRole);
+    if (fromRegistry) {
+      return {
+        id: fromRegistry.id,
+        shortLabel: fromRegistry.shortLabel,
+        title: fromRegistry.name,
+        desc: fromRegistry.role,
+        category: fromRegistry.category,
+        model: fromRegistry.model,
+        allowedTools: fromRegistry.allowedTools || [],
+        icon: coreMatch?.icon || Bot,
+      };
+    }
+    return {
+      ...AGENT_PERSONAS[0],
+      category: 'Direction & Copilote',
+      model: 'gemini-3.5-flash',
+      allowedTools: [] as string[],
+    };
+  }, [effectiveAgents, agentRole]);
+
+  const handleToggleAgentStatus = async (agentId: string, nextActive: boolean) => {
+    setTogglingAgentId(agentId);
+    try {
+      const res = await toggleRegistryAgentApi(agentId, nextActive);
+      if (Array.isArray(res.agents)) {
+        setRegistryAgents(res.agents);
+      }
+    } catch {
+      // ignore transient toggle error
+    } finally {
+      setTogglingAgentId(null);
+    }
+  };
+
+  const effectiveModels: UnifiedModelEngineItem[] = useMemo(() => {
+    if (registryModels.length > 0) return registryModels;
+    return [
+      {
+        id: 'auto',
+        label: 'Auto (Multi-LLM + Fallback quota)',
+        shortLabel: 'Auto',
+        group: 'auto',
+        providerId: 'auto',
+        modelName: 'Smart Multi-LLM Router',
+        description: 'Bascule automatique multi-LLM anti-quota.',
+        status: 'available',
+        statusLabel: 'Disponible',
+      },
+    ];
+  }, [registryModels]);
+
+  const activeModelItem = useMemo(
+    () => effectiveModels.find((m) => m.id === selectedModelId) || effectiveModels[0],
+    [effectiveModels, selectedModelId]
+  );
+
+  const filteredModels = useMemo(() => {
+    const q = modelSearch.trim().toLowerCase();
+    if (!q) return effectiveModels;
+    return effectiveModels.filter(
+      (m) =>
+        m.label.toLowerCase().includes(q) ||
+        m.shortLabel.toLowerCase().includes(q) ||
+        m.modelName.toLowerCase().includes(q) ||
+        m.description.toLowerCase().includes(q)
+    );
+  }, [effectiveModels, modelSearch]);
+
+  const skillCategories = useMemo(
+    () => Array.from(new Set(registrySkills.map((s) => s.category))),
+    [registrySkills]
+  );
+
+  const filteredSkills = useMemo(() => {
+    const q = skillSearch.trim().toLowerCase();
+    return registrySkills.filter((s) => {
+      if (skillCategoryFilter !== 'ALL' && s.category !== skillCategoryFilter) return false;
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q)
+      );
+    });
+  }, [registrySkills, skillSearch, skillCategoryFilter]);
+
+  const activeSkillsList = useMemo(
+    () => registrySkills.filter((s) => activeSkillIds.includes(s.id)),
+    [registrySkills, activeSkillIds]
+  );
+
+  const toggleSkillSelection = (skillId: string) => {
+    setActiveSkillIds((prev) =>
+      prev.includes(skillId) ? prev.filter((id) => id !== skillId) : [...prev, skillId]
+    );
+  };
 
   const handleResetChat = () => {
     const fresh = [getDefaultWelcomeMessage()];
@@ -384,10 +592,15 @@ export function AiActionChatbot({
 
     try {
       const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
+      const effectiveProviderToSend: FreeProviderId =
+        activeModelItem?.providerId || selectedProvider || 'auto';
       const res = await executeAiChatCommand({
         message: text,
         history,
-        preferredProvider: selectedProvider,
+        preferredProvider: effectiveProviderToSend,
+        selectedModelId: activeModelItem?.id || 'auto',
+        selectedMediaEngine: activeModelItem?.mediaEngine,
+        activeSkills: activeSkillIds,
         agentRole: effectiveRole,
         activeProject: {
           name: project.name,
@@ -408,15 +621,24 @@ export function AiActionChatbot({
         },
       });
 
-      const resolvedPersona =
-        AGENT_PERSONAS.find((p) => p.id === (res.agentRole || effectiveRole)) || activePersona;
+      const resolvedRegistryAgent = effectiveAgents.find(
+        (p) => p.id === (res.agentRole || effectiveRole)
+      );
+      const resolvedLabel =
+        res.meta.agentName || resolvedRegistryAgent?.shortLabel || activePersona.shortLabel;
+      const mediaTag = res.meta.selectedMediaEngine ? ` + ${res.meta.selectedMediaEngine.toUpperCase()}` : '';
+      const activeSkillSuffix =
+        res.meta.activatedSkills && res.meta.activatedSkills.length > 0
+          ? ` · Skills : ${res.meta.activatedSkills.join(', ')}`
+          : '';
       const assistantMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
         content: res.reply,
         actions: res.executedActions,
         guidanceSteps: res.guidanceSteps,
-        meta: `${resolvedPersona.shortLabel} · ${res.meta.providerName} · ${res.meta.latencyMs} ms`,
+        recommendedResources: res.meta.recommendedResources,
+        meta: `${resolvedLabel} · ${res.meta.providerName}${mediaTag} · ${res.meta.latencyMs} ms${activeSkillSuffix}`,
       };
       setMessages((prev) => [...prev, assistantMsg]);
 
@@ -507,42 +729,617 @@ export function AiActionChatbot({
         </div>
       )}
 
+      {m.recommendedResources && m.recommendedResources.length > 0 && (
+        <div className="mt-2 w-[92%] space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[#E7C796]">
+            <Sparkles className="h-3 w-3" />
+            <span>Agents, Skills, APIs &amp; Workflows détectés (Liens Directs) :</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {m.recommendedResources.map((rec) => (
+              <a
+                key={rec.id}
+                href={rec.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[#E7C796]/30 bg-[#0D0B0E] px-2.5 py-2 text-left transition-colors hover:border-[#E11D64] hover:bg-[#1B1418]"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-bold uppercase text-[#E11D64]">
+                      {rec.type}
+                    </span>
+                    <span
+                      className={`text-[9px] font-semibold ${
+                        rec.status === 'active'
+                          ? 'text-emerald-400'
+                          : rec.status === 'missing'
+                          ? 'text-amber-300'
+                          : 'text-[#E7C796]'
+                      }`}
+                    >
+                      {rec.status === 'active'
+                        ? 'Actif'
+                        : rec.status === 'missing'
+                        ? 'API à ajouter'
+                        : 'Recommandé'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-white truncate">{rec.name}</p>
+                  {rec.envVar && (
+                    <p className="font-mono text-[9px] text-[#9B8992] truncate">{rec.envVar}</p>
+                  )}
+                </div>
+                <ExternalLink className="h-3.5 w-3.5 text-[#E7C796] shrink-0" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
       {m.meta && (
         <span className="mt-1 text-[10px] text-[#8F7D86] tabular-nums">{m.meta}</span>
       )}
     </div>
   );
 
+  const renderAllAgentsCatalog = () => (
+    <div className="rounded-xl border border-[#E7C796]/30 bg-[#100C0F] p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Layers className="h-4 w-4 text-[#E7C796]" />
+          <span className="text-xs font-bold text-white">
+            Registre Central des Agents ({activeAgentsList.length}/{effectiveAgents.length} actifs)
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAllAgentsPanel(false)}
+          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#1A1317] px-2 py-1 text-[10px] text-[#C8B6C0] hover:text-white cursor-pointer"
+        >
+          <X className="h-3 w-3" />
+          <span>Fermer</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[180px]">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8F7D86]" />
+          <input
+            type="text"
+            value={agentSearch}
+            onChange={(e) => setAgentSearch(e.target.value)}
+            placeholder="Rechercher un agent (n8n, ComfyUI, Closer, Quant, 3D...)"
+            className="w-full rounded-lg border border-white/10 bg-[#171115] pl-8 pr-2.5 py-1.5 text-[11px] text-white placeholder:text-[#8F7D86] focus:border-[#E11D64] focus:outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <button
+            type="button"
+            onClick={() => setAgentCategoryFilter('ALL')}
+            className={`rounded-md px-2 py-1 text-[10px] font-semibold cursor-pointer ${
+              agentCategoryFilter === 'ALL'
+                ? 'bg-[#E11D64] text-white'
+                : 'bg-[#1A1317] text-[#B7A6AF] hover:text-white'
+            }`}
+          >
+            Tous ({effectiveAgents.length})
+          </button>
+          {agentCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setAgentCategoryFilter(cat)}
+              className={`rounded-md px-2 py-1 text-[10px] font-semibold cursor-pointer ${
+                agentCategoryFilter === cat
+                  ? 'bg-[#E11D64] text-white'
+                  : 'bg-[#1A1317] text-[#B7A6AF] hover:text-white'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
+        {filteredCatalogAgents.map((ag) => {
+          const isSelected = agentRole === ag.id;
+          return (
+            <div
+              key={ag.id}
+              className={`rounded-lg border p-2.5 transition-colors flex flex-col justify-between gap-2 ${
+                isSelected
+                  ? 'border-[#E11D64] bg-[#E11D64]/15'
+                  : ag.active
+                  ? 'border-white/10 bg-[#171115] hover:border-white/25'
+                  : 'border-white/5 bg-[#120D10] opacity-60'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-start justify-between gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!ag.active) void handleToggleAgentStatus(ag.id, true);
+                      setAgentRole(ag.id);
+                      setShowAllAgentsPanel(false);
+                    }}
+                    className="text-left min-w-0 flex-1 cursor-pointer"
+                  >
+                    <p className="text-[11px] font-bold text-white truncate">{ag.shortLabel}</p>
+                    <p className="text-[9px] text-[#E7C796] truncate">{ag.category}</p>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={togglingAgentId === ag.id}
+                    onClick={() => void handleToggleAgentStatus(ag.id, !ag.active)}
+                    title={ag.active ? 'Désactiver cet agent' : 'Activer cet agent'}
+                    className={`rounded p-1 cursor-pointer ${
+                      ag.active
+                        ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                        : 'bg-white/5 text-[#8F7D86] hover:text-white'
+                    }`}
+                  >
+                    <Power className="h-3 w-3" />
+                  </button>
+                </div>
+                <p className="mt-1 text-[10px] text-[#B7A6AF] line-clamp-2 leading-snug">{ag.role}</p>
+              </div>
+              <div className="flex items-center justify-between gap-1 pt-1 border-t border-white/5">
+                <span className="font-mono text-[9px] text-[#8F7D86] truncate">
+                  {ag.provider === 'auto' ? 'Auto-Fallback' : ag.provider} · {ag.allowedTools.length} outils
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!ag.active) void handleToggleAgentStatus(ag.id, true);
+                    setAgentRole(ag.id);
+                    setShowAllAgentsPanel(false);
+                  }}
+                  className="rounded bg-[#E11D64]/20 px-2 py-0.5 text-[10px] font-semibold text-[#F8B4CB] hover:bg-[#E11D64] hover:text-white cursor-pointer"
+                >
+                  {isSelected ? 'Actif' : 'Choisir'}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const renderUnifiedCommandForm = () => {
+    const modelGroups: Array<{ key: 'auto' | 'llm' | 'media'; title: string }> = [
+      { key: 'auto', title: 'Routage Intelligent' },
+      { key: 'llm', title: 'LLMs & Chat IA' },
+      { key: 'media', title: 'Moteurs Vidéo, Image & Voix' },
+    ];
+
+    const activeSkillsSummary =
+      activeSkillsList.length > 0
+        ? activeSkillsList.map((s) => s.name).join(' + ')
+        : 'Auto-détection';
+
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setShowModelPopover(false);
+          setShowSkillsPopover(false);
+          void handleSend();
+        }}
+        className="relative m-3 flex flex-col rounded-2xl border border-white/15 bg-[#171216] p-2.5 shadow-xl transition-all focus-within:border-[#E11D64]"
+      >
+        {/* Active Execution Trio Status Strip (Agent · Modèle · Skill(s)) */}
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-[#100C0F] border border-white/8 px-2.5 py-1 mb-2 text-[10px]">
+          <div className="flex items-center gap-1.5 min-w-0 truncate">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+            <span className="font-bold text-[#E7C796] truncate">{activePersona.shortLabel}</span>
+            <span className="text-[#6E5C65]">·</span>
+            <span className="font-semibold text-cyan-300 truncate">
+              {activeModelItem.shortLabel}
+            </span>
+            <span className="text-[#6E5C65]">·</span>
+            <span className="text-[#D6C6CE] truncate">{activeSkillsSummary}</span>
+          </div>
+          <span
+            className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+              activeModelItem.status === 'local'
+                ? 'bg-cyan-500/15 text-cyan-300'
+                : activeModelItem.status === 'available'
+                ? 'bg-emerald-500/15 text-emerald-300'
+                : 'bg-amber-500/15 text-amber-300'
+            }`}
+          >
+            {activeModelItem.statusLabel}
+          </span>
+        </div>
+
+        {/* Selector Row: Agents + Skills */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/8 pb-2 mb-1.5 px-1 text-[11px] text-[#A896A0]">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="font-bold text-[#E7C796] shrink-0">CEO Master ➔</span>
+            <select
+              value={agentRole}
+              onChange={(e) => setAgentRole(e.target.value as AgentRoleId)}
+              className="rounded bg-[#120D10] border border-white/10 px-1.5 py-0.5 text-[11px] text-white focus:outline-none focus:border-[#E11D64] cursor-pointer truncate max-w-[175px]"
+            >
+              {agentsGroupedByCategory.map(([cat, list]) => (
+                <optgroup key={cat} label={cat}>
+                  {list.map((ag) => (
+                    <option key={ag.id} value={ag.id}>
+                      {ag.shortLabel}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                setShowModelPopover(false);
+                setShowSkillsPopover(false);
+                setShowAllAgentsPanel((v) => !v);
+              }}
+              title="Consulter et filtrer tous les agents"
+              className="rounded border border-white/10 bg-[#120D10] px-1.5 py-0.5 text-[10px] text-[#E7C796] hover:border-[#E11D64] cursor-pointer whitespace-nowrap"
+            >
+              Tous ({effectiveAgents.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowModelPopover(false);
+                setShowSkillsPopover((v) => !v);
+              }}
+              title="Activer un ou plusieurs Skills IA"
+              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                showSkillsPopover || activeSkillIds.length > 0
+                  ? 'border-[#E11D64] bg-[#E11D64]/20 text-white'
+                  : 'border-white/10 bg-[#120D10] text-[#D6C6CE] hover:border-[#E7C796]'
+              }`}
+            >
+              <Wand2 className="h-3 w-3 text-[#E7C796]" />
+              <span>
+                Skills{activeSkillIds.length > 0 ? ` (${activeSkillIds.length})` : ` (${registrySkills.length})`}
+              </span>
+              <ChevronDown className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
+
+        {/* Active Skill Clickable Chips */}
+        {activeSkillsList.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 px-1 pb-1.5">
+            {activeSkillsList.map((skill) => (
+              <button
+                key={skill.id}
+                type="button"
+                onClick={() => toggleSkillSelection(skill.id)}
+                title="Cliquer pour désactiver ce skill"
+                className="inline-flex items-center gap-1 rounded-md border border-[#E11D64]/50 bg-[#E11D64]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FBCFE8] hover:bg-[#E11D64]/30 cursor-pointer"
+              >
+                <span>{skill.name}</span>
+                <X className="h-2.5 w-2.5" />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setActiveSkillIds([])}
+              className="text-[10px] text-[#9B8992] hover:text-white underline px-1 cursor-pointer"
+            >
+              Effacer
+            </button>
+          </div>
+        )}
+
+        {/* SKILLS MULTI-SELECT POPOVER */}
+        {showSkillsPopover && (
+          <div className="absolute bottom-[calc(100%+6px)] left-0 right-0 z-40 rounded-xl border border-[#E7C796]/35 bg-[#120D10] p-3 shadow-2xl space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Wand2 className="h-3.5 w-3.5 text-[#E7C796]" />
+                <span className="text-xs font-bold text-white">
+                  Skills Actifs ({activeSkillIds.length} sélectionnés / {registrySkills.length})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSkillsPopover(false)}
+                className="rounded p-1 text-[#9B8992] hover:text-white cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8F7D86]" />
+              <input
+                type="text"
+                value={skillSearch}
+                onChange={(e) => setSkillSearch(e.target.value)}
+                placeholder="Filtrer skills (Reels Factory, FFmpeg, Voice-Over, n8n...)"
+                className="w-full rounded-lg border border-white/10 bg-[#1A1317] pl-8 pr-2.5 py-1.5 text-[11px] text-white placeholder:text-[#8F7D86] focus:border-[#E11D64] focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setSkillCategoryFilter('ALL')}
+                className={`rounded px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                  skillCategoryFilter === 'ALL'
+                    ? 'bg-[#E11D64] text-white'
+                    : 'bg-[#1D161A] text-[#B7A6AF] hover:text-white'
+                }`}
+              >
+                Tous
+              </button>
+              {skillCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSkillCategoryFilter(cat)}
+                  className={`rounded px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                    skillCategoryFilter === cat
+                      ? 'bg-[#E11D64] text-white'
+                      : 'bg-[#1D161A] text-[#B7A6AF] hover:text-white'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="max-h-52 overflow-y-auto space-y-1 pr-1">
+              {filteredSkills.map((skill) => {
+                const checked = activeSkillIds.includes(skill.id);
+                return (
+                  <button
+                    key={skill.id}
+                    type="button"
+                    onClick={() => toggleSkillSelection(skill.id)}
+                    className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
+                      checked
+                        ? 'border-[#E11D64] bg-[#E11D64]/15 text-white'
+                        : 'border-white/8 bg-[#181216] text-[#D6C6CE] hover:border-white/25'
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                        checked
+                          ? 'border-[#E11D64] bg-[#E11D64] text-white'
+                          : 'border-white/25 bg-[#120D10]'
+                      }`}
+                    >
+                      {checked && <Check className="h-2.5 w-2.5" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-bold truncate">{skill.name}</span>
+                        <span className="text-[9px] text-[#E7C796] shrink-0">{skill.category}</span>
+                      </div>
+                      <p className="text-[10px] text-[#9B8992] line-clamp-1">{skill.description}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* MODELS & AI ENGINES POPOVER (Replaces static 'auto' button) */}
+        {showModelPopover && (
+          <div className="absolute bottom-[calc(100%+6px)] left-0 right-0 z-40 rounded-xl border border-[#E7C796]/35 bg-[#120D10] p-3 shadow-2xl space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Cpu className="h-3.5 w-3.5 text-cyan-300" />
+                <span className="text-xs font-bold text-white">
+                  Modèles LLMs &amp; Moteurs IA ({effectiveModels.length})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModelPopover(false)}
+                className="rounded p-1 text-[#9B8992] hover:text-white cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8F7D86]" />
+              <input
+                type="text"
+                value={modelSearch}
+                onChange={(e) => setModelSearch(e.target.value)}
+                placeholder="Rechercher (Auto, Gemini, Hermes 3, Qwen, Veo 2, ComfyUI, ElevenLabs...)"
+                className="w-full rounded-lg border border-white/10 bg-[#1A1317] pl-8 pr-2.5 py-1.5 text-[11px] text-white placeholder:text-[#8F7D86] focus:border-[#E11D64] focus:outline-none"
+              />
+            </div>
+            <div className="max-h-60 overflow-y-auto space-y-2.5 pr-1">
+              {modelGroups.map((grp) => {
+                const items = filteredModels.filter((m) => m.group === grp.key);
+                if (items.length === 0) return null;
+                return (
+                  <div key={grp.key} className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#E7C796] px-1">
+                      {grp.title}
+                    </p>
+                    {items.map((m) => {
+                      const active = selectedModelId === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedModelId(m.id);
+                            setShowModelPopover(false);
+                          }}
+                          className={`flex w-full items-start justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#E11D64] bg-[#E11D64]/15 text-white'
+                              : 'border-white/8 bg-[#181216] text-[#E6DCE0] hover:border-white/25'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold truncate">{m.label}</p>
+                            <p className="text-[10px] text-[#9B8992] line-clamp-1">{m.description}</p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                              m.status === 'local'
+                                ? 'bg-cyan-500/15 text-cyan-300'
+                                : m.status === 'available'
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'bg-amber-500/15 text-amber-300'
+                            }`}
+                          >
+                            {m.statusLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={handleFileAttach}
+        />
+        <textarea
+          dir="auto"
+          rows={2}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={
+            listening ? 'Je vous écoute...' : 'Make changes, add new features, ask for anything...'
+          }
+          className="w-full resize-none border-0 bg-transparent px-2.5 py-1.5 text-xs sm:text-sm text-white font-arabic placeholder:text-[#8F7D86] focus:outline-none"
+        />
+        <div className="flex items-center justify-between border-t border-white/8 pt-2 mt-1 px-1">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title="Ajouter des fichiers (+)"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/8 text-white hover:bg-white/15 cursor-pointer transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleVoiceConversation}
+              title="Mode Conversation Vocale Live"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                voiceConversationActive
+                  ? 'bg-emerald-600 text-white animate-pulse'
+                  : 'bg-white/8 text-emerald-400 hover:bg-white/15'
+              }`}
+            >
+              <Headphones className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleVoiceInput}
+              title="Dictée vocale (Micro)"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                listening
+                  ? 'bg-rose-600 text-white animate-pulse'
+                  : 'bg-white/8 text-[#E7C796] hover:bg-white/15'
+              }`}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowSkillsPopover(false);
+                setShowModelPopover((v) => !v);
+              }}
+              title="Choisir Auto (Multi-LLM + Fallback), un LLM ou un moteur média"
+              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
+                showModelPopover
+                  ? 'border-[#E11D64] bg-[#E11D64]/20 text-white'
+                  : 'border-white/12 bg-white/6 text-[#E6DCE0] hover:border-[#E7C796]'
+              }`}
+            >
+              <Cpu className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+              <span className="max-w-[115px] truncate">{activeModelItem.shortLabel}</span>
+              <ChevronDown className="h-3 w-3 text-[#9B8992]" />
+            </button>
+            <button
+              type="submit"
+              disabled={sending || (!input.trim() && attachedFiles.length === 0)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-black hover:bg-[#E7C796] disabled:opacity-30 disabled:hover:bg-white cursor-pointer transition-colors"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </form>
+    );
+  };
+
   // EMBEDDED FULL-WIDTH EXECUTIVE COMMAND CENTER
   if (variant === 'embedded') {
     return (
       <div className="space-y-4">
-        {/* 6 Specialist Agent Persona Selector Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-          {AGENT_PERSONAS.map((persona) => {
-            const Icon = persona.icon;
-            const active = agentRole === persona.id;
-            return (
-              <button
-                key={persona.id}
-                type="button"
-                onClick={() => setAgentRole(persona.id)}
-                className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
-                  active
-                    ? 'border-[#E11D64] bg-[#E11D64]/15 text-white'
-                    : 'border-white/8 bg-[#140F12] text-[#B7A6AF] hover:border-white/25 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#E7C796]' : 'text-[#9B8992]'}`} />
-                  <span className="text-xs font-bold truncate">{persona.shortLabel}</span>
-                </div>
-                <p className="mt-1 text-[10px] text-[#9B8992] line-clamp-2 leading-snug">
-                  {persona.desc}
-                </p>
-              </button>
-            );
-          })}
+        {/* Top Quick Bar: 6 Core Agents + Full Registry Toggle */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#E7C796]">
+              Agents rapides (6 principaux) · Registre unifié : {activeAgentsList.length} agents prêts
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowAllAgentsPanel((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                showAllAgentsPanel
+                  ? 'border-[#E11D64] bg-[#E11D64] text-white'
+                  : 'border-[#E7C796]/35 bg-[#140F12] text-[#E7C796] hover:border-[#E11D64] hover:text-white'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>Tous les agents ({effectiveAgents.length})</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {AGENT_PERSONAS.map((persona) => {
+              const Icon = persona.icon;
+              const active = agentRole === persona.id;
+              return (
+                <button
+                  key={persona.id}
+                  type="button"
+                  onClick={() => setAgentRole(persona.id)}
+                  className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#E11D64] bg-[#E11D64]/15 text-white'
+                      : 'border-white/8 bg-[#140F12] text-[#B7A6AF] hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#E7C796]' : 'text-[#9B8992]'}`} />
+                    <span className="text-xs font-bold truncate">{persona.shortLabel}</span>
+                  </div>
+                  <p className="mt-1 text-[10px] text-[#9B8992] line-clamp-2 leading-snug">
+                    {persona.desc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {showAllAgentsPanel && renderAllAgentsCatalog()}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -652,99 +1449,7 @@ export function AiActionChatbot({
               </div>
             )}
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleSend();
-              }}
-              className="m-3 flex flex-col rounded-2xl border border-white/15 bg-[#171216] p-2.5 shadow-xl transition-all focus-within:border-[#E11D64]"
-            >
-              <div className="flex items-center justify-between border-b border-white/8 pb-2 mb-1.5 px-1 text-[11px] text-[#A896A0]">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="font-bold text-[#E7C796] truncate">CEO Master ➔</span>
-                  <select
-                    value={agentRole}
-                    onChange={(e) => setAgentRole(e.target.value as AgentRoleId)}
-                    className="rounded bg-[#120D10] border border-white/10 px-1.5 py-0.5 text-[11px] text-white focus:outline-none focus:border-[#E11D64] cursor-pointer truncate max-w-[160px]"
-                  >
-                    {AGENT_PERSONAS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.shortLabel}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <span className="text-[10px] text-emerald-400 font-mono whitespace-nowrap">
-                  {selectedProvider || 'Default'}
-                </span>
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                className="hidden"
-                onChange={handleFileAttach}
-              />
-              <textarea
-                dir="auto"
-                rows={2}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={
-                  listening ? 'Je vous écoute...' : 'Make changes, add new features, ask for anything...'
-                }
-                className="w-full resize-none border-0 bg-transparent px-2.5 py-1.5 text-xs sm:text-sm text-white font-arabic placeholder:text-[#8F7D86] focus:outline-none"
-              />
-              <div className="flex items-center justify-between border-t border-white/8 pt-2 mt-1 px-1">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Ajouter des fichiers (+)"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/8 text-white hover:bg-white/15 cursor-pointer transition-colors"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleVoiceConversation}
-                    title="Mode Conversation Vocale Live"
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                      voiceConversationActive
-                        ? 'bg-emerald-600 text-white animate-pulse'
-                        : 'bg-white/8 text-emerald-400 hover:bg-white/15'
-                    }`}
-                  >
-                    <Headphones className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleVoiceInput}
-                    title="Dictée vocale (Micro)"
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                      listening
-                        ? 'bg-rose-600 text-white animate-pulse'
-                        : 'bg-white/8 text-[#E7C796] hover:bg-white/15'
-                    }`}
-                  >
-                    {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-medium text-[#9B8992] px-2 py-1 rounded-md bg-white/5 border border-white/8">
-                    {selectedProvider || 'Default'}
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={sending || (!input.trim() && attachedFiles.length === 0)}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-black hover:bg-[#E7C796] disabled:opacity-30 disabled:hover:bg-white cursor-pointer transition-colors"
-                  >
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </form>
+            {renderUnifiedCommandForm()}
           </div>
         </div>
       </div>
@@ -761,7 +1466,7 @@ export function AiActionChatbot({
           className="fixed bottom-5 right-5 z-40 inline-flex h-12 items-center gap-2.5 rounded-xl bg-[#E11D64] px-4 text-xs sm:text-sm font-bold text-white shadow-[0_12px_32px_rgba(225,29,100,0.45)] transition-transform hover:scale-[1.02] hover:bg-[#C81757] cursor-pointer"
         >
           <Bot className="h-5 w-5" />
-          <span>Multi-Agents HEYDERN</span>
+          <span>Multi-Agents HIDERN V1</span>
         </button>
       )}
 
@@ -810,9 +1515,20 @@ export function AiActionChatbot({
             </div>
           </div>
 
-          {/* Compact Persona Switcher in Floating Drawer */}
+          {/* Compact Persona Switcher + All Agents Toggle in Floating Drawer */}
           <div className="flex items-center gap-1 overflow-x-auto border-b border-white/8 bg-[#120D10] px-3 py-2">
-            {AGENT_PERSONAS.map((persona) => {
+            <button
+              type="button"
+              onClick={() => setShowAllAgentsPanel((v) => !v)}
+              className={`rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors border ${
+                showAllAgentsPanel
+                  ? 'border-[#E11D64] bg-[#E11D64] text-white'
+                  : 'border-[#E7C796]/35 bg-[#1B1418] text-[#E7C796] hover:text-white'
+              }`}
+            >
+              Tous ({effectiveAgents.length})
+            </button>
+            {activeAgentsList.slice(0, 12).map((persona) => {
               const active = agentRole === persona.id;
               return (
                 <button
@@ -830,6 +1546,12 @@ export function AiActionChatbot({
               );
             })}
           </div>
+
+          {showAllAgentsPanel && (
+            <div className="border-b border-white/10 bg-[#100C0F] p-2.5">
+              {renderAllAgentsCatalog()}
+            </div>
+          )}
 
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {messages.map((m) => renderMessageBlock(m))}
@@ -874,99 +1596,7 @@ export function AiActionChatbot({
             </div>
           )}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleSend();
-            }}
-            className="m-3 flex flex-col rounded-2xl border border-white/15 bg-[#171216] p-2.5 shadow-xl transition-all focus-within:border-[#E11D64]"
-          >
-            <div className="flex items-center justify-between border-b border-white/8 pb-2 mb-1.5 px-1 text-[11px] text-[#A896A0]">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-bold text-[#E7C796] truncate">CEO Master ➔</span>
-                <select
-                  value={agentRole}
-                  onChange={(e) => setAgentRole(e.target.value as AgentRoleId)}
-                  className="rounded bg-[#120D10] border border-white/10 px-1.5 py-0.5 text-[11px] text-white focus:outline-none focus:border-[#E11D64] cursor-pointer truncate max-w-[160px]"
-                >
-                  {AGENT_PERSONAS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.shortLabel}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <span className="text-[10px] text-emerald-400 font-mono whitespace-nowrap">
-                {selectedProvider || 'Default'}
-              </span>
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={handleFileAttach}
-            />
-            <textarea
-              dir="auto"
-              rows={2}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                listening ? 'Je vous écoute...' : 'Make changes, add new features, ask for anything...'
-              }
-              className="w-full resize-none border-0 bg-transparent px-2.5 py-1.5 text-xs sm:text-sm text-white font-arabic placeholder:text-[#8F7D86] focus:outline-none"
-            />
-            <div className="flex items-center justify-between border-t border-white/8 pt-2 mt-1 px-1">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  title="Ajouter des fichiers (+)"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/8 text-white hover:bg-white/15 cursor-pointer transition-colors"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleVoiceConversation}
-                  title="Mode Conversation Vocale Live"
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                    voiceConversationActive
-                      ? 'bg-emerald-600 text-white animate-pulse'
-                      : 'bg-white/8 text-emerald-400 hover:bg-white/15'
-                  }`}
-                >
-                  <Headphones className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleVoiceInput}
-                  title="Dictée vocale (Micro)"
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                    listening
-                      ? 'bg-rose-600 text-white animate-pulse'
-                      : 'bg-white/8 text-[#E7C796] hover:bg-white/15'
-                  }`}
-                >
-                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium text-[#9B8992] px-2 py-1 rounded-md bg-white/5 border border-white/8">
-                  {selectedProvider || 'Default'}
-                </span>
-                <button
-                  type="submit"
-                  disabled={sending || (!input.trim() && attachedFiles.length === 0)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-black hover:bg-[#E7C796] disabled:opacity-30 disabled:hover:bg-white cursor-pointer transition-colors"
-                >
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </form>
+          {renderUnifiedCommandForm()}
         </div>
       )}
     </>

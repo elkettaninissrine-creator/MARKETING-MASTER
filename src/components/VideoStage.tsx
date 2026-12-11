@@ -1,12 +1,17 @@
-import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  CheckCircle2,
   Download,
+  Film,
+  FolderOpen,
   Frame,
+  Layers,
   Loader2,
   Pause,
   PenTool,
   Play,
+  RefreshCw,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -14,13 +19,25 @@ import {
 } from 'lucide-react';
 import { FORMAT_SPECS, getRenderDimensions, getSceneSegments, getTotalDuration } from '../data/presets';
 import { renderAdFrame } from '../lib/videoRenderer';
-import { saveWorkspaceFile } from '../services/studioApi';
+import { fetchWorkspaceFiles, saveWorkspaceFile, WorkspaceFileEntry } from '../services/studioApi';
 import { AdFormat, CampaignProject } from '../types/campaign';
 
 export interface VideoStageHandle {
   startExport: (opts?: { silentDownload?: boolean; filenamePrefix?: string; onComplete?: (url: string) => void }) => void;
   jumpToTime: (seconds: number) => void;
   capturePng: () => void;
+}
+
+export interface RenderedMp4Info {
+  url: string;
+  filename: string;
+  sizeBytes?: number;
+  durationSec?: number;
+  width?: number;
+  height?: number;
+  engine?: string;
+  hasAudio?: boolean;
+  outputFolder?: '02_videos' | '06_exports';
 }
 
 export interface ExportStatus {
@@ -30,6 +47,7 @@ export interface ExportStatus {
   ext: string;
   sizeMb?: string;
   format?: AdFormat;
+  error?: string;
 }
 
 interface VideoStageProps {
@@ -37,6 +55,10 @@ interface VideoStageProps {
   onToggleAudio: () => void;
   onExportStateChange: (state: ExportStatus) => void;
   onUpdateScript?: (script: CampaignProject['script']) => void;
+  showSafeZones?: boolean;
+  onToggleSafeZones?: () => void;
+  latestRenderedMp4?: RenderedMp4Info | null;
+  onSelectMp4?: (mp4: RenderedMp4Info) => void;
 }
 
 function formatSeconds(sec: number, maxDur: number): string {
@@ -46,10 +68,23 @@ function formatSeconds(sec: number, maxDur: number): string {
   return `${String(mins).padStart(2, '0')}:${rem.toFixed(1).padStart(4, '0')}`;
 }
 
-export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
-  ({ project, onToggleAudio, onExportStateChange, onUpdateScript }, ref) => {
+const VideoStageInner = React.forwardRef<VideoStageHandle, VideoStageProps>(
+  (
+    {
+      project,
+      onToggleAudio,
+      onExportStateChange,
+      onUpdateScript,
+      showSafeZones: controlledSafeZones,
+      onToggleSafeZones,
+      latestRenderedMp4,
+      onSelectMp4,
+    },
+    ref
+  ) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const videoRef = useRef<HTMLVideoElement | null>(null);
+    const mp4PlayerRef = useRef<HTMLVideoElement | null>(null);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const imagesRef = useRef<Record<string, HTMLImageElement>>({});
     const logoImgRef = useRef<HTMLImageElement | null>(null);
@@ -64,8 +99,17 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
 
     const [isPlaying, setIsPlaying] = useState(true);
     const [currentTime, setCurrentTime] = useState(0);
-    const [showSafeZones, setShowSafeZones] = useState(false);
+    const [internalSafeZones, setInternalSafeZones] = useState(false);
     const [showTextEditor, setShowTextEditor] = useState(false);
+    const [viewMode, setViewMode] = useState<'canvas' | 'mp4'>('canvas');
+    const [mp4Duration, setMp4Duration] = useState<number>(0);
+    const [mp4Error, setMp4Error] = useState<string | null>(null);
+
+    // 06_exports/ inline drawer state
+    const [showExportsDrawer, setShowExportsDrawer] = useState(false);
+    const [exportsFiles, setExportsFiles] = useState<WorkspaceFileEntry[]>([]);
+    const [loadingExports, setLoadingExports] = useState(false);
+
     const [isExporting, setIsExporting] = useState(false);
     const [exportProgress, setExportProgress] = useState(0);
     const [exportError, setExportError] = useState<string | null>(null);
@@ -76,11 +120,26 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
       format: AdFormat;
     } | null>(null);
 
+    const showSafeZones =
+      typeof controlledSafeZones === 'boolean' ? controlledSafeZones : internalSafeZones;
+    const toggleSafeZones = useCallback(() => {
+      if (onToggleSafeZones) onToggleSafeZones();
+      else setInternalSafeZones((v) => !v);
+    }, [onToggleSafeZones]);
+
+    const activeMp4Url = latestRenderedMp4?.url || project.videoSrc || null;
+    const activeMp4BaseUrl = activeMp4Url ? activeMp4Url.split('?')[0] : null;
+    const activeMp4Filename =
+      latestRenderedMp4?.filename ||
+      (activeMp4BaseUrl ? activeMp4BaseUrl.split('/').pop() || 'hidern-video.mp4' : 'hidern-video.mp4');
+
     const timeRef = useRef(0);
     const isPlayingRef = useRef(true);
     const isExportingRef = useRef(false);
     const showSafeZonesRef = useRef(false);
+    const viewModeRef = useRef<'canvas' | 'mp4'>('canvas');
     const lastFrameTsRef = useRef<number | null>(null);
+    const lastUiSyncTsRef = useRef<number>(0);
     const recorderRef = useRef<MediaRecorder | null>(null);
     const recordedChunksRef = useRef<Blob[]>([]);
     const exportCallbackRef = useRef<((url: string) => void) | null>(null);
@@ -88,12 +147,77 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
     const exportPrefixRef = useRef<string>('');
 
     showSafeZonesRef.current = showSafeZones;
+    viewModeRef.current = viewMode;
 
     const latestProjectRef = useRef(project);
     latestProjectRef.current = project;
 
-    const totalDuration = getTotalDuration(project.pacing, project.customDurationSec);
-    const segments = getSceneSegments(project.pacing, project.customDurationSec);
+    const totalDuration = useMemo(
+      () => getTotalDuration(project.pacing, project.customDurationSec),
+      [project.pacing, project.customDurationSec]
+    );
+    const segments = useMemo(
+      () => getSceneSegments(project.pacing, project.customDurationSec),
+      [project.pacing, project.customDurationSec]
+    );
+    const effectiveDisplayDuration =
+      viewMode === 'mp4' && mp4Duration > 0.2 ? mp4Duration : totalDuration;
+
+    const loadExportsFolder = useCallback(async () => {
+      setLoadingExports(true);
+      try {
+        const res = await fetchWorkspaceFiles('06_exports');
+        const mp4s = (res.files || [])
+          .filter((f) => /\.(mp4|webm|mov)$/i.test(f.name) && f.sizeBytes > 0)
+          .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+        setExportsFiles(mp4s);
+      } catch {
+        setExportsFiles([]);
+      } finally {
+        setLoadingExports(false);
+      }
+    }, []);
+
+    // Auto-switch to real HTML5 MP4 player & refresh 06_exports/ whenever a fresh FFmpeg/ffprobe-verified MP4 completes
+    useEffect(() => {
+      if (latestRenderedMp4?.url) {
+        setMp4Error(null);
+        setViewMode('mp4');
+        timeRef.current = 0;
+        setCurrentTime(0);
+        setIsPlaying(true);
+        isPlayingRef.current = true;
+        void loadExportsFolder();
+        requestAnimationFrame(() => {
+          const el = mp4PlayerRef.current;
+          if (el) {
+            el.load();
+            el.play().catch(() => {
+              // autoplay may be gated if unmuted; mute and retry seamlessly
+              el.muted = true;
+              el.play().catch(() => {});
+            });
+          }
+        });
+      }
+    }, [latestRenderedMp4?.url, loadExportsFolder]);
+
+    // Sync HTML5 MP4 player muted state & play/pause when active
+    useEffect(() => {
+      const mp4El = mp4PlayerRef.current;
+      if (!mp4El || viewMode !== 'mp4' || !activeMp4Url) return;
+      mp4El.muted = !project.includeAudio;
+    }, [project.includeAudio, viewMode, activeMp4Url]);
+
+    useEffect(() => {
+      void loadExportsFolder();
+    }, [loadExportsFolder]);
+
+    useEffect(() => {
+      if (showExportsDrawer) {
+        void loadExportsFolder();
+      }
+    }, [showExportsDrawer, loadExportsFolder]);
 
     // Preload all variant images whenever variants change
     useEffect(() => {
@@ -201,7 +325,7 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
       }
     };
 
-    // Main 60fps requestAnimationFrame Canvas loop
+    // Main 60fps requestAnimationFrame Canvas loop (throttled React state sync for zero lag)
     useEffect(() => {
       let rafId = 0;
 
@@ -211,6 +335,12 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
         }
         const dt = Math.min(0.08, (now - lastFrameTsRef.current) / 1000);
         lastFrameTsRef.current = now;
+
+        // Skip hidden canvas work when playing real HTML5 MP4 video and not exporting
+        if (viewModeRef.current === 'mp4' && !isExportingRef.current) {
+          rafId = requestAnimationFrame(tick);
+          return;
+        }
 
         const p = latestProjectRef.current;
         const dur = getTotalDuration(p.pacing, p.customDurationSec);
@@ -226,7 +356,12 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
               syncMediaElements(0, true);
             }
           }
-          setCurrentTime(timeRef.current);
+
+          // Throttle React UI re-renders to ~11Hz (every 90ms) while keeping Canvas at 60fps
+          if (now - lastUiSyncTsRef.current >= 90 || timeRef.current === 0 || isExportingRef.current) {
+            lastUiSyncTsRef.current = now;
+            setCurrentTime(timeRef.current);
+          }
 
           if (isExportingRef.current) {
             const pct = Math.min(99, Math.round((timeRef.current / dur) * 100));
@@ -418,6 +553,18 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
           const blob = new Blob(recordedChunksRef.current, {
             type: mimeType || 'video/webm',
           });
+          if (!blob || blob.size < 1024) {
+            setExportProgress(0);
+            onExportStateChange({
+              exporting: false,
+              progress: 0,
+              lastUrl: null,
+              ext,
+              error: 'Export annulé : fichier vidéo vide (0 octet). Utilisez le moteur FFmpeg MP4 dans l’Agent Réalisateur ci-dessus.',
+            });
+            exportCallbackRef.current = null;
+            return;
+          }
           const url = URL.createObjectURL(blob);
           const sizeMb = (blob.size / (1024 * 1024)).toFixed(1);
           const p = latestProjectRef.current;
@@ -532,7 +679,7 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
       document.body.removeChild(a);
     };
 
-    const jumpToTime = (sec: number) => {
+    const jumpToTime = useCallback((sec: number) => {
       if (isExportingRef.current) return;
       const dur = getTotalDuration(
         latestProjectRef.current.pacing,
@@ -541,17 +688,55 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
       const clamped = Math.max(0, Math.min(dur - 0.05, sec));
       timeRef.current = clamped;
       setCurrentTime(clamped);
+
+      if (viewModeRef.current === 'mp4' && mp4PlayerRef.current) {
+        const vidDur =
+          Number.isFinite(mp4PlayerRef.current.duration) && mp4PlayerRef.current.duration > 0.2
+            ? mp4PlayerRef.current.duration
+            : dur;
+        const mapped = dur > 0 ? (clamped / dur) * vidDur : clamped;
+        try {
+          mp4PlayerRef.current.currentTime = Math.max(0, Math.min(vidDur - 0.05, mapped));
+        } catch {
+          // ignore seek error before metadata
+        }
+        return;
+      }
+
       syncMediaElements(clamped, isPlayingRef.current);
-    };
+    }, []);
 
     useImperativeHandle(ref, () => ({
-      startExport,
+      startExport: (opts) => {
+        if (viewModeRef.current === 'mp4') {
+          setViewMode('canvas');
+          viewModeRef.current = 'canvas';
+          if (mp4PlayerRef.current) mp4PlayerRef.current.pause();
+        }
+        startExport(opts);
+      },
       jumpToTime,
       capturePng,
     }));
 
-    const handleTogglePlay = () => {
+    const handleTogglePlay = useCallback(() => {
       if (isExportingRef.current) return;
+      if (viewModeRef.current === 'mp4' && mp4PlayerRef.current) {
+        const el = mp4PlayerRef.current;
+        if (el.paused) {
+          el.muted = !latestProjectRef.current.includeAudio;
+          el.play().then(() => {
+            setIsPlaying(true);
+            isPlayingRef.current = true;
+          }).catch(() => {});
+        } else {
+          el.pause();
+          setIsPlaying(false);
+          isPlayingRef.current = false;
+        }
+        return;
+      }
+
       const dur = getTotalDuration(
         latestProjectRef.current.pacing,
         latestProjectRef.current.customDurationSec
@@ -565,37 +750,55 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
       setIsPlaying(next);
       lastFrameTsRef.current = performance.now();
       syncMediaElements(timeRef.current, next);
-    };
+    }, []);
 
-    const handleRestart = () => {
+    const handleRestart = useCallback(() => {
       if (isExportingRef.current) return;
       timeRef.current = 0;
       setCurrentTime(0);
       isPlayingRef.current = true;
       setIsPlaying(true);
+
+      if (viewModeRef.current === 'mp4' && mp4PlayerRef.current) {
+        const el = mp4PlayerRef.current;
+        try {
+          el.currentTime = 0;
+          el.muted = !latestProjectRef.current.includeAudio;
+          void el.play().catch(() => {});
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
       lastFrameTsRef.current = performance.now();
       syncMediaElements(0, true);
-    };
+    }, []);
+
+    const timelineCurrentSec =
+      viewMode === 'mp4' && mp4Duration > 0.2
+        ? (currentTime / mp4Duration) * totalDuration
+        : currentTime;
 
     const activeSceneIndex = segments.findIndex(
-      (s, i) => currentTime >= s.start && (currentTime < s.end || i === segments.length - 1)
+      (s, i) => timelineCurrentSec >= s.start && (timelineCurrentSec < s.end || i === segments.length - 1)
     );
 
     const spec = FORMAT_SPECS[project.format];
 
     return (
       <div className="flex flex-col gap-5">
-        {/* Hidden Video & Custom Audio Sources */}
+        {/* Hidden Video & Custom Audio Sources for Canvas Compositing */}
         <video
           ref={videoRef}
           src={project.videoSrc || undefined}
           playsInline
           loop
-          muted={!project.includeAudio || Boolean(project.audioSrc)}
+          muted={!project.includeAudio || Boolean(project.audioSrc) || viewMode === 'mp4'}
           crossOrigin="anonymous"
           preload="auto"
           onCanPlay={() => {
-            if (isPlayingRef.current) {
+            if (isPlayingRef.current && viewModeRef.current === 'canvas') {
               syncMediaElements(timeRef.current, true);
             }
           }}
@@ -605,32 +808,269 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
           ref={audioRef}
           src={project.audioSrc || undefined}
           loop
-          muted={!project.includeAudio}
+          muted={!project.includeAudio || viewMode === 'mp4'}
           crossOrigin="anonymous"
           preload="auto"
           className="hidden"
         />
 
-        {/* Canvas Preview Stage */}
-        <div className="relative flex flex-col items-center justify-center rounded-xl bg-[#140F12] border border-white/8 px-4 py-6 sm:px-8 sm:py-8 min-h-[460px] lg:min-h-[560px]">
+        {/* Preview Stage (Real HTML5 MP4 Player + Studio Canvas Preview) */}
+        <div className="relative flex flex-col items-center justify-center rounded-xl bg-[#140F12] border border-white/8 px-4 py-5 sm:px-8 sm:py-6 min-h-[460px] lg:min-h-[560px]">
+          {/* Mode Switcher + Verified MP4 Actions Header */}
+          <div className="mb-4 flex w-full flex-wrap items-center justify-between gap-2 border-b border-white/8 pb-3">
+            <div className="flex items-center gap-1.5 rounded-lg bg-[#0D0B0E] p-1 border border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('canvas');
+                  if (mp4PlayerRef.current) mp4PlayerRef.current.pause();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  viewMode === 'canvas'
+                    ? 'bg-[#E11D64] text-white'
+                    : 'text-[#B7A6AF] hover:text-white'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                Aperçu Canvas Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!activeMp4Url) return;
+                  setMp4Error(null);
+                  setViewMode('mp4');
+                }}
+                disabled={!activeMp4Url}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  viewMode === 'mp4'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-[#B7A6AF] hover:text-white'
+                }`}
+              >
+                <Film className="h-3.5 w-3.5" />
+                Lecteur MP4 Réel
+                {activeMp4Url && (
+                  <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                )}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {latestRenderedMp4?.sizeBytes && latestRenderedMp4.sizeBytes > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-1 text-[10px] font-semibold text-emerald-300 tabular-nums">
+                  <CheckCircle2 className="h-3 w-3" />
+                  MP4 Vérifié · {latestRenderedMp4.width || spec.width}×{latestRenderedMp4.height || spec.height} ·{' '}
+                  {(latestRenderedMp4.durationSec || totalDuration).toFixed(1)}s ·{' '}
+                  {Math.round(latestRenderedMp4.sizeBytes / 1024)} Ko
+                </span>
+              )}
+
+              {activeMp4Url && (
+                <a
+                  href={activeMp4Url}
+                  download={activeMp4Filename}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Télécharger MP4
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowExportsDrawer((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  showExportsDrawer
+                    ? 'border-[#E7C796]/60 bg-[#E7C796]/15 text-[#E7C796]'
+                    : 'border-white/10 bg-[#1D161A] text-[#D8CCD2] hover:border-white/25 hover:text-white'
+                }`}
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                06_exports/ ({exportsFiles.length})
+              </button>
+            </div>
+          </div>
+
+          {/* Inline 06_exports/ Browser Drawer */}
+          {showExportsDrawer && (
+            <div className="mb-4 w-full rounded-xl border border-[#E7C796]/30 bg-[#0D0B0E] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FolderOpen className="h-4 w-4 text-[#E7C796]" />
+                  <p className="text-xs font-semibold text-white">
+                    Dossier <span className="font-mono text-[#E7C796]">studio-workspace/06_exports/</span>
+                  </p>
+                  <span className="text-[10px] text-[#9B8992]">({exportsFiles.length} vidéo(s))</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void loadExportsFolder()}
+                    disabled={loadingExports}
+                    className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#1D161A] px-2 py-1 text-[10px] text-[#D8CCD2] hover:text-white cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${loadingExports ? 'animate-spin' : ''}`} />
+                    Actualiser
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowExportsDrawer(false)}
+                    className="text-[#9B8992] hover:text-white cursor-pointer p-1"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {loadingExports ? (
+                <p className="text-xs text-[#9B8992] py-2 flex items-center gap-2">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Lecture de 06_exports/...
+                </p>
+              ) : exportsFiles.length === 0 ? (
+                <p className="text-xs text-[#9B8992] py-2">
+                  Aucun fichier MP4 dans 06_exports/ pour le moment. Lancez « Lot 3 MP4 » ou « Auto-Montage (1-Clic) » ci-dessus.
+                </p>
+              ) : (
+                <div className="max-h-44 overflow-y-auto divide-y divide-white/5 rounded-lg border border-white/8 bg-[#140F12]">
+                  {exportsFiles.slice(0, 12).map((file) => {
+                    const isSelected = activeMp4BaseUrl === file.url;
+                    const cacheBustedUrl = `${file.url}?t=${Date.now()}`;
+                    return (
+                      <div
+                        key={file.name}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 text-[11px] ${
+                          isSelected ? 'bg-emerald-500/10' : 'hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-mono font-medium text-white">{file.name}</p>
+                          <p className="text-[10px] text-[#9B8992] tabular-nums">
+                            {Math.round(file.sizeBytes / 1024)} Ko · {new Date(file.updatedAt).toLocaleString('fr-FR')}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectMp4?.({
+                                url: cacheBustedUrl,
+                                filename: file.name,
+                                sizeBytes: file.sizeBytes,
+                                outputFolder: '06_exports',
+                              });
+                              setViewMode('mp4');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-600/80 hover:bg-emerald-500 px-2.5 py-1 text-[10px] font-semibold text-white cursor-pointer"
+                          >
+                            <Play className="h-3 w-3" /> Lire
+                          </button>
+                          <a
+                            href={file.url}
+                            download={file.name}
+                            className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 px-2 py-1 text-[10px] font-semibold text-white"
+                          >
+                            <Download className="h-3 w-3" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Main Aspect-Ratio Preview Viewport */}
           <div
             className={`relative w-full overflow-hidden rounded-lg bg-black shadow-2xl shadow-black/70 ring-1 ring-white/10 ${spec.maxPreviewClass} ${spec.aspectClass}`}
           >
+            {/* Studio Canvas Preview */}
             <canvas
               ref={canvasRef}
               width={spec.width}
               height={spec.height}
               onClick={handleTogglePlay}
-              className="block h-full w-full cursor-pointer object-contain"
+              className={`block h-full w-full cursor-pointer object-contain ${
+                viewMode === 'mp4' && activeMp4Url ? 'hidden' : ''
+              }`}
               aria-label={`Aperçu vidéo publicitaire ${project.brief.brandName}`}
             />
+
+            {/* Real HTML5 MP4 Player */}
+            {viewMode === 'mp4' && activeMp4Url && (
+              <div className="relative h-full w-full bg-black">
+                <video
+                  ref={mp4PlayerRef}
+                  key={activeMp4Url}
+                  src={activeMp4Url}
+                  playsInline
+                  autoPlay
+                  loop
+                  muted={!project.includeAudio}
+                  onClick={handleTogglePlay}
+                  onLoadedMetadata={(e) => {
+                    const dur = e.currentTarget.duration;
+                    if (Number.isFinite(dur) && dur > 0) setMp4Duration(dur);
+                    setMp4Error(null);
+                  }}
+                  onTimeUpdate={(e) => {
+                    const t = e.currentTarget.currentTime;
+                    timeRef.current = t;
+                    const now = performance.now();
+                    if (now - lastUiSyncTsRef.current >= 90) {
+                      lastUiSyncTsRef.current = now;
+                      setCurrentTime(t);
+                    }
+                  }}
+                  onPlay={() => {
+                    setIsPlaying(true);
+                    isPlayingRef.current = true;
+                  }}
+                  onPause={() => {
+                    setIsPlaying(false);
+                    isPlayingRef.current = false;
+                  }}
+                  onError={() => {
+                    setMp4Error('Impossible de lire ce fichier MP4 dans le navigateur. Bascule vers l’aperçu Studio.');
+                  }}
+                  className="block h-full w-full cursor-pointer object-contain bg-black"
+                />
+
+                {mp4Error && (
+                  <div className="absolute inset-x-3 bottom-3 rounded-lg border border-rose-500/40 bg-[#0D0B0E]/92 px-3 py-2 text-[11px] text-rose-200">
+                    {mp4Error}
+                  </div>
+                )}
+
+                {/* Safe-Zone Guide Overlay on Real MP4 Player */}
+                {showSafeZones && (
+                  <div className="pointer-events-none absolute inset-0 z-10">
+                    <div
+                      className="absolute border border-dashed border-white/55"
+                      style={
+                        project.format === '9:16'
+                          ? { top: '11%', bottom: '18%', left: '5%', right: '14%' }
+                          : { inset: '6%' }
+                      }
+                    />
+                    {project.format === '9:16' && (
+                      <div className="absolute right-0 top-[42%] h-[38%] w-[14%] bg-[#E11D64]/20 border-l border-[#E11D64]/45" />
+                    )}
+                    <span className="absolute top-[12%] left-[7%] rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white/85">
+                      Zone sûre {project.format}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {isExporting && (
               <div className="absolute inset-x-4 bottom-4 rounded-lg bg-[#0D0B0E]/94 border border-[#E11D64]/50 px-4 py-3 backdrop-blur-sm">
                 <div className="flex items-center justify-between text-xs font-medium text-white mb-2">
                   <span className="flex items-center gap-2">
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E11D64]" />
-                    Exportation vidéo ({project.format})...
+                    Exportation vidéo ({project.format} · {(project.exportQuality || '1080p').toUpperCase()})...
                   </span>
                   <span className="tabular-nums text-[#E7C796]">{exportProgress}%</span>
                 </div>
@@ -644,8 +1084,42 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
             )}
           </div>
 
+          {/* Interactive Timeline Scrubber Bar */}
+          <div className="mt-4 w-full flex items-center gap-3">
+            <span className="font-mono text-[11px] text-[#C7B6BF] tabular-nums w-12">
+              {formatSeconds(currentTime, effectiveDisplayDuration)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, effectiveDisplayDuration)}
+              step={0.1}
+              value={Math.min(effectiveDisplayDuration, currentTime)}
+              disabled={isExporting}
+              onChange={(e) => {
+                const target = Number(e.target.value);
+                if (viewMode === 'mp4' && mp4PlayerRef.current) {
+                  try {
+                    mp4PlayerRef.current.currentTime = target;
+                  } catch {
+                    // ignore
+                  }
+                  timeRef.current = target;
+                  setCurrentTime(target);
+                } else {
+                  jumpToTime(target);
+                }
+              }}
+              aria-label="Position de lecture vidéo"
+              className="flex-1 accent-[#E11D64] cursor-pointer h-1.5"
+            />
+            <span className="font-mono text-[11px] text-[#9B8992] tabular-nums w-12 text-right">
+              {formatSeconds(effectiveDisplayDuration, effectiveDisplayDuration)}
+            </span>
+          </div>
+
           {/* Stage Controls Bar */}
-          <div className="mt-5 flex w-full flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4">
+          <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -683,7 +1157,7 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
 
               <button
                 type="button"
-                onClick={() => setShowSafeZones((v) => !v)}
+                onClick={toggleSafeZones}
                 disabled={isExporting}
                 title="Afficher les zones sûres TikTok / Reels / Shorts (invisible à l’export)"
                 className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -713,7 +1187,7 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
 
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs text-[#C7B6BF] tabular-nums">
-                {formatSeconds(currentTime, totalDuration)} / {formatSeconds(totalDuration, totalDuration)}
+                {project.format} · {(project.exportQuality || '1080p').toUpperCase()} · {totalDuration}s
               </span>
 
               <button
@@ -887,4 +1361,7 @@ export const VideoStage = React.forwardRef<VideoStageHandle, VideoStageProps>(
   }
 );
 
-VideoStage.displayName = 'VideoStage';
+VideoStageInner.displayName = 'VideoStage';
+
+export const VideoStage = React.memo(VideoStageInner);
+

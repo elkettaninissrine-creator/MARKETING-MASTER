@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
 import express from 'express';
 import fs from 'fs';
@@ -21,6 +21,29 @@ import {
   saveCustomUniApis,
   transcribeAudioFree,
 } from './server/freeLlmRouter.ts';
+import {
+  getEnvIntegrationsMatrix,
+  testEnvIntegration,
+} from './server/envIntegrationsMatrix.ts';
+import {
+  analyzeNeedAndRecommend,
+  getRecommendedEcosystemList,
+} from './server/needRecommender.ts';
+import {
+  getVideoPipelineHealth,
+  runGuaranteedVideoBatch,
+  runGuaranteedVideoPipeline,
+  validateSafeMediaUrl,
+} from './server/videoGeneratorPipeline.ts';
+import {
+  deleteUnifiedAgent,
+  getUnifiedAgentById,
+  listUnifiedAgents,
+  toggleUnifiedAgentActive,
+  upsertUnifiedAgent,
+  validateAgentEndpointUrl,
+} from './server/agentRegistry.ts';
+import { getUnifiedCommandBarRegistry } from './server/commandBarRegistry.ts';
 import {
   addCustomElevenLabsVoice,
   cloneVoiceFromSample,
@@ -47,6 +70,15 @@ import {
   updateSocialConnection,
 } from './server/socialConnections.ts';
 import { executeChatCommand } from './server/chatExecutor.ts';
+import { generateComfyUiClip, searchPexelsVideo } from './server/comfyUiClient.ts';
+import {
+  DEFAULT_EXTERNAL_SKILLS_DIR,
+  importUploadedExternalSkillFiles,
+  matchRelevantSkillsForPrompt,
+  readExternalSkillsRegistry,
+  syncExternalSkillsFromFolder,
+  toggleOrDeleteExternalSkill,
+} from './server/externalSkillsLoader.ts';
 import {
   createMobileBridgeRouter,
   createWhatsAppWebhookRouter,
@@ -103,7 +135,24 @@ async function bootstrap() {
   ensureWorkspaceFolders();
   const app = express();
   app.use(express.json({ limit: '150mb' }));
-  app.use('/studio-workspace', express.static(WORKSPACE_ROOT));
+  app.use(
+    '/studio-workspace',
+    express.static(WORKSPACE_ROOT, {
+      acceptRanges: true,
+      etag: true,
+      lastModified: true,
+      setHeaders: (res, filePath) => {
+        const lower = filePath.toLowerCase();
+        if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov')) {
+          res.setHeader('Accept-Ranges', 'bytes');
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          if (lower.endsWith('.mp4')) {
+            res.setHeader('Content-Type', 'video/mp4');
+          }
+        }
+      },
+    })
+  );
 
   // 1. Health check
   app.get('/api/health', (_req, res) => {
@@ -1019,80 +1068,330 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
   });
 
   // =========================================================================
-  // 10.C AI VIDEO GENERATION (WAN2.1 + LUMA + RUNWAY + MOTION DYNAMICS)
+  // 10.C AI VIDEO GENERATION (REAL GUARANTEED MP4 PIPELINE: COMFYUI -> PEXELS -> LOCAL -> FFMPEG + ELEVENLABS + FFPROBE GATE)
   // =========================================================================
+  app.get('/api/video/pipeline-health', async (_req, res) => {
+    try {
+      const health = await getVideoPipelineHealth();
+      res.json(health);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Erreur diagnostic pipeline vidéo.',
+      });
+    }
+  });
+
   app.post('/api/ai/generate-video', async (req, res) => {
     try {
-      const {
-        prompt,
-        format = '9:16',
-        durationSec = 5,
-        engine = 'auto',
-      } = req.body || {};
-
-      if (!prompt || typeof prompt !== 'string') {
-        res.status(400).json({ error: 'Prompt requis pour la génération vidéo.' });
+      const body = req.body || {};
+      const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: 'Prompt requis pour la génération vidéo.' });
         return;
       }
 
-      let videoUrl: string | null = null;
-      let usedEngine = engine;
+      const rawMode = String(body.inputMode || body.mode || 'idea').toLowerCase();
+      const inputMode = rawMode === 'image' || rawMode === 'video' ? rawMode : 'idea';
+      const format = body.format || body.aspectRatio || '9:16';
+      const exportQuality = body.exportQuality || body.resolution || '720p';
+      const durationSec = Number(body.durationSec ?? body.duration ?? 8) || 8;
+      const engine = body.engine || 'auto';
+      const rawVoiceEngine = String(body.voiceEngine || 'elevenlabs').toLowerCase();
+      const voiceoverEnabled =
+        rawVoiceEngine === 'none'
+          ? false
+          : Boolean(body.voiceoverEnabled ?? (body.voiceText && String(body.voiceText).trim().length > 0));
+      const voiceEngine = rawVoiceEngine === 'aistudio' ? 'aistudio' : 'elevenlabs';
+      const musicMode = body.musicMode || body.musicPreset || 'none';
+      const artDirection = typeof body.artDirection === 'string' ? body.artDirection : undefined;
+      const comfyUiUrl = typeof body.comfyUiUrl === 'string' ? body.comfyUiUrl : undefined;
 
-      // 1. Try WanGP Local Server (Wan2.1 on port 7860) if connected
-      try {
-        const pingWan = await fetch('http://127.0.0.1:7860/api/predict', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ data: [prompt, durationSec] }),
-          signal: AbortSignal.timeout(3000),
-        });
-        if (pingWan.ok) {
-          const wanData = (await pingWan.json()) as { data?: string[] };
-          if (wanData.data?.[0]) {
-            videoUrl = wanData.data[0];
-            usedEngine = 'Wan2.1 14B Local (WanGP 7860)';
+      // Support sourceMedia (string or string[]) alongside sourceImageUrl / sourceVideoUrl / sceneSources
+      const rawSourceMedia = body.sourceMedia;
+      let sourceImageUrl = typeof body.sourceImageUrl === 'string' ? body.sourceImageUrl : undefined;
+      let sourceVideoUrl = typeof body.sourceVideoUrl === 'string' ? body.sourceVideoUrl : undefined;
+      let sceneSources: string[] = Array.isArray(body.sceneSources)
+        ? body.sceneSources.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+        : [];
+
+      if (typeof rawSourceMedia === 'string' && rawSourceMedia.trim()) {
+        if (inputMode === 'video' && !sourceVideoUrl) sourceVideoUrl = rawSourceMedia.trim();
+        else if (!sourceImageUrl) sourceImageUrl = rawSourceMedia.trim();
+      } else if (Array.isArray(rawSourceMedia)) {
+        const extra = rawSourceMedia.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0);
+        sceneSources = Array.from(new Set([...sceneSources, ...extra]));
+      }
+
+      if (comfyUiUrl && comfyUiUrl.trim()) {
+        const checkedComfy = validateSafeMediaUrl(comfyUiUrl);
+        if (!checkedComfy.ok) {
+          res.status(400).json({ ok: false, error: `URL ComfyUI invalide : ${checkedComfy.reason}` });
+          return;
+        }
+      }
+
+      const urlsToValidate: Array<[string, string | undefined]> = [
+        ['sourceImageUrl', sourceImageUrl],
+        ['sourceVideoUrl', sourceVideoUrl],
+        ...sceneSources.map((u, idx): [string, string] => [`sceneSources[${idx}]`, u]),
+      ];
+
+      for (const [label, candidateUrl] of urlsToValidate) {
+        if (
+          typeof candidateUrl === 'string' &&
+          (candidateUrl.trim().startsWith('http://') || candidateUrl.trim().startsWith('https://'))
+        ) {
+          const checkedSrc = validateSafeMediaUrl(candidateUrl);
+          if (!checkedSrc.ok) {
+            res.status(400).json({ ok: false, error: `URL ${label} invalide : ${checkedSrc.reason}` });
+            return;
           }
         }
-      } catch {
-        // Local server not running, proceed to dynamic video synthesis
       }
 
-      // 2. High-quality responsive commercial video loops suited for 9:16 e-commerce/TikTok
-      if (!videoUrl) {
-        const sampleMotionVideos = [
-          'https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-vertical-shot-41480-large.mp4',
-          'https://assets.mixkit.co/videos/preview/mixkit-woman-opening-a-package-at-home-43407-large.mp4',
-          'https://assets.mixkit.co/videos/preview/mixkit-young-woman-recording-a-video-with-her-phone-41477-large.mp4',
-          'https://assets.mixkit.co/videos/preview/mixkit-unpacking-a-clothing-order-at-home-43406-large.mp4',
-        ];
-        const randomVid = sampleMotionVideos[Math.floor(Math.random() * sampleMotionVideos.length)];
-        videoUrl = randomVid;
-        usedEngine = engine === 'wan2' ? 'Wan2.1 Motion Engine (9:16)' : 'HEYDERN Motion AI Engine (9:16 Cinematic)';
-      }
-
-      // Save record in 02_videos workspace
-      const filename = `ai_video_${Date.now()}.mp4`;
-      saveTextToWorkspaceFolder('02_videos', `${filename}.json`, JSON.stringify({
+      const basePipelinePayload = {
         prompt,
-        videoUrl,
-        durationSec,
+        inputMode: inputMode as 'idea' | 'image' | 'video',
+        stockQuery: typeof body.stockQuery === 'string' ? body.stockQuery : undefined,
         format,
-        engine: usedEngine,
-        createdAt: new Date().toISOString(),
-      }, null, 2));
-
-      res.json({
-        ok: true,
-        videoUrl,
-        filename,
-        engine: usedEngine,
-        prompt,
+        exportQuality,
         durationSec,
-      });
+        engine,
+        voiceoverEnabled,
+        voiceText: typeof body.voiceText === 'string' ? body.voiceText : undefined,
+        voiceEngine: voiceEngine as 'elevenlabs' | 'aistudio',
+        elevenLabsVoiceId: typeof body.elevenLabsVoiceId === 'string' ? body.elevenLabsVoiceId : undefined,
+        musicMode,
+        artDirection,
+        comfyUiUrl,
+        sourceImageUrl,
+        sourceVideoUrl,
+        sceneSources: sceneSources.length > 0 ? sceneSources : undefined,
+        script: body.script && typeof body.script === 'object' ? body.script : undefined,
+        sceneCaptions: Array.isArray(body.sceneCaptions) ? body.sceneCaptions : undefined,
+        captionsEnabled: body.captionsEnabled !== false,
+        hookVariationLabel: typeof body.hookVariationLabel === 'string' ? body.hookVariationLabel : undefined,
+        clipSeedOffset: typeof body.clipSeedOffset === 'number' ? body.clipSeedOffset : undefined,
+        outputFolder: (body.outputFolder === '02_videos' ? '02_videos' : '06_exports') as '02_videos' | '06_exports',
+        filenamePrefix: typeof body.filenamePrefix === 'string' ? body.filenamePrefix : undefined,
+      };
+
+      const batchCount = Math.max(1, Math.min(5, Math.round(Number(body.batchCount) || 1)));
+      if (batchCount > 1) {
+        const batchItems = Array.from({ length: batchCount }, (_, idx) => ({
+          ...basePipelinePayload,
+          outputFolder: '06_exports' as const,
+          clipSeedOffset: idx * 5,
+          filenamePrefix: `${basePipelinePayload.filenamePrefix || 'hidern_lot'}_v${idx + 1}`,
+        }));
+        const batchResult = await runGuaranteedVideoBatch(batchItems);
+        const firstSuccess = batchResult.results.find((r) => r.ok);
+        if (!firstSuccess || !firstSuccess.ok) {
+          res.status(500).json({ ok: false, error: 'Échec génération du lot vidéo.', batch: batchResult });
+          return;
+        }
+        res.json({
+          ...firstSuccess.result,
+          batch: batchResult,
+        });
+        return;
+      }
+
+      const result = await runGuaranteedVideoPipeline(basePipelinePayload);
+      res.json(result);
     } catch (err) {
       res.status(500).json({
         ok: false,
         error: err instanceof Error ? err.message : 'Erreur génération vidéo IA.',
+      });
+    }
+  });
+
+  app.post('/api/ai/generate-video-batch', async (req, res) => {
+    try {
+      const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+      if (rawItems.length === 0) {
+        res.status(400).json({ ok: false, error: 'Liste de vidéos requise pour la génération en lot.' });
+        return;
+      }
+
+      const normalizedItems = rawItems.slice(0, 10).map((raw: any) => {
+        const rawMode = String(raw?.inputMode || raw?.mode || 'idea').toLowerCase();
+        const inputMode = rawMode === 'image' || rawMode === 'video' ? rawMode : 'idea';
+        const rawVoiceEngine = String(raw?.voiceEngine || 'elevenlabs').toLowerCase();
+        return {
+          ...raw,
+          inputMode,
+          format: raw?.format || raw?.aspectRatio || '9:16',
+          exportQuality: raw?.exportQuality || raw?.resolution || '720p',
+          durationSec: Number(raw?.durationSec ?? raw?.duration ?? 8) || 8,
+          musicMode: raw?.musicMode || raw?.musicPreset || 'none',
+          voiceoverEnabled:
+            rawVoiceEngine === 'none'
+              ? false
+              : Boolean(raw?.voiceoverEnabled ?? (raw?.voiceText && String(raw.voiceText).trim().length > 0)),
+          voiceEngine: rawVoiceEngine === 'aistudio' ? 'aistudio' : 'elevenlabs',
+          captionsEnabled: raw?.captionsEnabled !== false,
+          outputFolder: '06_exports' as const,
+        };
+      });
+
+      for (const item of normalizedItems) {
+        const candidates = [item.comfyUiUrl, item.sourceImageUrl, item.sourceVideoUrl, ...(item.sceneSources || [])];
+        for (const u of candidates) {
+          if (typeof u === 'string' && (u.trim().startsWith('http://') || u.trim().startsWith('https://'))) {
+            const checked = validateSafeMediaUrl(u);
+            if (!checked.ok) {
+              res.status(400).json({ ok: false, error: `URL média invalide dans le lot : ${checked.reason}` });
+              return;
+            }
+          }
+        }
+      }
+
+      const batchResult = await runGuaranteedVideoBatch(normalizedItems);
+      res.status(batchResult.ok ? 200 : 207).json(batchResult);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Erreur génération vidéo en lot.',
+      });
+    }
+  });
+
+  // =========================================================================
+  // 10.D MULTIMODAL STORYBOARD DIRECTOR (IDEA / TEXT / IMAGE / VIDEO -> 5 SCENES)
+  // =========================================================================
+  app.post('/api/ai/generate-multimodal-storyboard', async (req, res) => {
+    try {
+      const {
+        prompt,
+        format = '9:16',
+        language = 'fr',
+        inputMode = 'idea',
+        productName = '',
+        brandName = '',
+      } = req.body || {};
+
+      if (!prompt || typeof prompt !== 'string') {
+        res.status(400).json({ ok: false, error: 'Prompt ou idée requis.' });
+        return;
+      }
+
+      const langLabel =
+        language === 'darija'
+          ? 'Moroccan Darija (Arabic or Latin script)'
+          : language === 'en'
+          ? 'English'
+          : language === 'bilingual'
+          ? 'French & Darija bilingual'
+          : 'French';
+
+      const sysPrompt = `You are an elite universal AI Video Director (Veo 2 / Seedance style). Adapt 100% to the user's exact topic, product, or story with zero hardcoded niche bias. Respond ONLY with strict valid JSON matching this schema:
+{
+  "title": "Short title of the video/product (max 42 chars)",
+  "stockQuery": "2-4 English keywords for HD stock video search strictly matching the prompt",
+  "script": {
+    "hookTitle": "Punchy 3-7 word opening hook in ${langLabel}",
+    "hookSubtitle": "Compelling 6-12 word sub-hook in ${langLabel}",
+    "showcaseHeading": "Scene 2 heading (max 30 chars) in ${langLabel}",
+    "showcaseSubheading": "Scene 2 subtitle (max 55 chars) in ${langLabel}",
+    "benefitsHeading": "Scene 3 key points heading (max 30 chars) in ${langLabel}",
+    "benefits": ["Point 1", "Point 2", "Point 3", "Point 4"],
+    "offerBadge": "Short badge (max 24 chars) in ${langLabel}",
+    "ctaHeading": "Strong call-to-action heading in ${langLabel}",
+    "ctaSubheading": "Short action detail in ${langLabel}",
+    "tagline": "Memorable brand/video closing tagline"
+  },
+  "sceneVisualPrompts": [
+    "Detailed English cinematic photography prompt for Scene 1 (Hero Hook) matching the user's topic, studio lighting, ultra detailed 8k",
+    "Detailed English cinematic photography prompt for Scene 2 (Close-up / Showcase) matching the user's topic",
+    "Detailed English cinematic photography prompt for Scene 3 (Lifestyle / Action in context) matching the user's topic",
+    "Detailed English cinematic photography prompt for Scene 4 (Final Prestige / Impact shot) matching the user's topic"
+  ]
+}`;
+
+      const matchedStoryboardSkills = matchRelevantSkillsForPrompt(prompt, readSkillsStore(), 2);
+      const skillInjectionBlock =
+        matchedStoryboardSkills.length > 0
+          ? `\nActive Studio Skills Applied:\n${matchedStoryboardSkills.map((s) => `- [${s.name}]: ${s.instructions.slice(0, 400)}`).join('\n')}`
+          : '';
+
+      const userMsg = `Mode: ${inputMode} | Format: ${format} | Existing Brand: ${brandName || 'Neutral'} | Existing Subject: ${productName || 'From prompt'}
+User Idea / Order: ${prompt}${skillInjectionBlock}`;
+
+      let parsed: Record<string, any> | null = null;
+      let providerUsed = 'heuristic';
+
+      try {
+        const aiOut = await generateWithFreeRouter({
+          prompt: userMsg,
+          systemInstruction: sysPrompt,
+          expectJson: true,
+        });
+        providerUsed = aiOut.providerUsed || 'auto';
+        parsed = extractJsonSafely(aiOut.text) as Record<string, any> | null;
+      } catch {
+        // Use clean deterministic topic-based fallback below
+      }
+
+      const cleanTopic = prompt.trim().slice(0, 48);
+      const fallbackStock = prompt
+        .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length > 3)
+        .slice(0, 4)
+        .join(' ') || 'cinematic commercial studio';
+
+      const scriptObj = parsed?.script || {};
+      const benefitsRaw = Array.isArray(scriptObj.benefits) ? scriptObj.benefits.filter(Boolean).slice(0, 4) : [];
+      while (benefitsRaw.length < 4) {
+        const defaults = [
+          'Rendu cinématique haute définition',
+          'Résultat immédiat & impact visuel',
+          'Qualité professionnelle vérifiée',
+          'Expérience optimisée de bout en bout',
+        ];
+        benefitsRaw.push(defaults[benefitsRaw.length]);
+      }
+
+      const visualPromptsRaw = Array.isArray(parsed?.sceneVisualPrompts)
+        ? parsed.sceneVisualPrompts.filter((p: unknown) => typeof p === 'string' && p.trim().length > 5).slice(0, 4)
+        : [];
+      while (visualPromptsRaw.length < 4) {
+        const angles = [
+          `Cinematic hero establishing shot of ${cleanTopic}, dramatic studio lighting, ultra sharp 8k commercial photography`,
+          `Dynamic macro close-up detail shot of ${cleanTopic}, shallow depth of field, luxury rim lighting, 8k`,
+          `Authentic lifestyle action scene featuring ${cleanTopic} in real environment, cinematic color grading, high motion`,
+          `Prestige finale wide-angle shot of ${cleanTopic}, atmospheric golden and crimson bokeh, editorial commercial look`,
+        ];
+        visualPromptsRaw.push(angles[visualPromptsRaw.length]);
+      }
+
+      res.json({
+        ok: true,
+        provider: providerUsed,
+        title: typeof parsed?.title === 'string' && parsed.title.trim() ? parsed.title.trim() : cleanTopic,
+        stockQuery: typeof parsed?.stockQuery === 'string' && parsed.stockQuery.trim() ? parsed.stockQuery.trim() : fallbackStock,
+        script: {
+          hookTitle: scriptObj.hookTitle || cleanTopic,
+          hookSubtitle: scriptObj.hookSubtitle || 'Découvrez la nouvelle référence conçue pour capter l’attention.',
+          showcaseHeading: scriptObj.showcaseHeading || 'En images & en action',
+          showcaseSubheading: scriptObj.showcaseSubheading || cleanTopic,
+          benefitsHeading: scriptObj.benefitsHeading || 'Pourquoi ça fait la différence',
+          benefits: benefitsRaw as [string, string, string, string],
+          offerBadge: scriptObj.offerBadge || 'NOUVEAUTÉ STUDIO',
+          ctaHeading: scriptObj.ctaHeading || 'Passez à l’action maintenant',
+          ctaSubheading: scriptObj.ctaSubheading || 'Cliquez ou contactez-nous dès aujourd’hui.',
+          tagline: scriptObj.tagline || brandName || 'HEYDERN v1 AI Studio',
+        },
+        sceneVisualPrompts: visualPromptsRaw,
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Erreur storyboard multimodal.',
       });
     }
   });
@@ -1281,9 +1580,29 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
   // =========================================================================
   // 13. ACTION-EXECUTING AI CHATBOT ("JE LUI PARLE, IL EXÉCUTE")
   // =========================================================================
+  app.get('/api/command-bar/registry', async (_req, res) => {
+    try {
+      const registry = await getUnifiedCommandBarRegistry(readSkillsStore());
+      res.json(registry);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Erreur chargement registre barre de commande.',
+      });
+    }
+  });
+
   app.post('/api/assistant/execute', async (req, res) => {
     try {
-      const { message, history, activeProject, preferredProvider = 'auto', agentRole = 'ceo' } = req.body || {};
+      const {
+        message,
+        history,
+        activeProject,
+        preferredProvider = 'auto',
+        selectedModelId,
+        selectedMediaEngine,
+        activeSkills = [],
+        agentRole = 'ceo',
+      } = req.body || {};
       if (!message || typeof message !== 'string' || !message.trim()) {
         res.status(400).json({ error: 'Veuillez écrire ou dicter une commande.' });
         return;
@@ -1293,6 +1612,10 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
         history: Array.isArray(history) ? history : [],
         activeProject,
         preferredProvider: preferredProvider as FreeProviderId,
+        selectedModelId: typeof selectedModelId === 'string' ? selectedModelId : undefined,
+        selectedMediaEngine: typeof selectedMediaEngine === 'string' ? selectedMediaEngine : undefined,
+        activeSkills: Array.isArray(activeSkills) ? activeSkills.map(String) : [],
+        studioSkillsCatalog: readSkillsStore(),
         agentRole,
       });
       res.json(result);
@@ -1842,166 +2165,9 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
   });
 
   // =========================================================================
-  // 18. AGENTS, SKILLS, STREAMING & BACKEND ADMIN API
+  // 18. UNIFIED AGENT REGISTRY, SKILLS, STREAMING & BACKEND ADMIN API
   // =========================================================================
-  const AGENTS_STORE = path.join(WORKSPACE_ROOT, '07_workflows', 'custom_agents.json');
   const SKILLS_STORE = path.join(WORKSPACE_ROOT, '07_workflows', 'custom_skills.json');
-
-  const DEFAULT_ADMIN_AGENTS = [
-    {
-      id: 'ceo',
-      name: 'CEO Master Orchestrator',
-      role: 'Stratégie Globale & Pilotage Multi-Catégories',
-      provider: 'auto',
-      model: 'gemini-3.1-flash-lite-preview',
-      systemPrompt: 'Tu es le Directeur Stratégique de BOSS4LIFE AD MASTER V3.5. Adapte chaque plan d’action à la catégorie métier active (Streamer, Marketer, Model, E-Commerce, etc.) avec des étapes concrètes à fort ROI.',
-      active: true,
-    },
-    {
-      id: 'video_director',
-      name: 'Réalisateur Vidéo & After Effects',
-      role: 'Découpage Scènes, Keyframes, LUTs & Rythme',
-      provider: 'auto',
-      model: 'llama-3.3-70b-versatile',
-      systemPrompt: 'Tu es un réalisateur publicitaire et motion designer After Effects. Donne des indications précises de plans, transitions (Glitch, Zoom Blur, Whip Pan), speed-ramps et safe zones 9:16 / 16:9.',
-      active: true,
-    },
-    {
-      id: 'copywriter',
-      name: 'Copywriter Pub & Hooks 0-3s',
-      role: 'Scripts Viraux FR / Darija / EN',
-      provider: 'auto',
-      model: 'gemini-3.1-flash-lite-preview',
-      systemPrompt: 'Tu rédiges des hooks irrésistibles de 0 à 3 secondes, des scripts de vente directe et des légendes sociales adaptées à TikTok, Reels, YouTube Shorts et Meta Ads.',
-      active: true,
-    },
-    {
-      id: 'closer_crm',
-      name: 'Agent Closer CRM & Propositions',
-      role: 'Conversion Leads, WhatsApp & Devis',
-      provider: 'auto',
-      model: 'llama-3.3-70b-versatile',
-      systemPrompt: 'Tu transformes les prospects CRM en clients payants via des relances WhatsApp courtes, des offres irrésistibles et des propositions commerciales structurées.',
-      active: true,
-    },
-    {
-      id: 'streamer_coach',
-      name: 'Coach Streamer & Highlights',
-      role: 'Clips Twitch/Kick, Overlays & Croissance Live',
-      provider: 'auto',
-      model: 'gemini-3.1-flash-lite-preview',
-      systemPrompt: 'Tu aides les streamers et gamers à transformer leurs lives en clips viraux 9:16, optimiser les titres de stream, scènes OBS/RTMP et la rétention spectateur.',
-      active: true,
-    },
-    {
-      id: 'model_brand_agent',
-      name: 'Agent Model & Personal Branding',
-      role: 'Direction Artistique, Lookbooks & Partenariats Marques',
-      provider: 'auto',
-      model: 'gemini-3.1-flash-lite-preview',
-      systemPrompt: 'Tu accompagnes les modèles, mannequins et créateurs mode/beauté dans leur direction artistique, shooting reels 9:16/4:5, media kits et négociation de collaborations marques.',
-      active: true,
-    },
-    {
-      id: 'gaming_obs_master',
-      name: 'Agent Gaming, Esports & OBS Studio Master',
-      role: 'Coach Gamer, Intégration obs-studio-master, Clips Viraux 9:16, Overlays HUD & Plateformes Gaming',
-      provider: 'auto',
-      model: 'gemini-4-hydrogen',
-      systemPrompt: 'Tu es l’Agent Senior dédié à la partie Gaming, Esports & Streaming de HEYDERN. Tu pilotes Twitch, Kick, YouTube Gaming, TikTok Live, Steam, Discord, Riot Games, Epic Games, ainsi que le code source local obs-studio-master, ComfyUI, WanGP, Bionic, Ollama, Hermes et Instinct. Fournis des plans précis pour les gamers : scènes OBS, bitrates NVENC/AV1, découpage de clips 9:16, overlays HUD et croissance chaîne gaming.',
-      active: true,
-    },
-    {
-      id: 'omnichannel_prospector',
-      name: 'Agent Prospection & Closing B2B/B2C Omnicanal',
-      role: 'Prospection Google Maps + Web Search + Réseaux Sociaux + WA Sender Bulk Multimédia (Vidéo/Audio/Image)',
-      provider: 'auto',
-      model: 'gemini-4-hydrogen',
-      systemPrompt: 'Tu es l’Agent Senior Omnicanal de HEYDERN. Tu trouves, cibles et qualifies des prospects B2B (entreprises, cliniques, agences, commerces) et B2C (acheteurs, communautés, audiences niches) via Google Maps Places, Web Search Gemini et Réseaux Sociaux (IG, TikTok, FB, LinkedIn), puis tu génères des séquences WhatsApp Bulk personnalisées avec Vidéo 9:16, Audio/Note Vocale et Images.',
-      active: true,
-    },
-    {
-      id: 'wa_auto_responder',
-      name: 'Agent Bot Répondeur & Qualification WhatsApp 24/7',
-      role: 'Auto-Responder WhatsApp B2B/B2C, Envoi Médias Démo & Closing CRM',
-      provider: 'auto',
-      model: 'llama-3.3-70b-versatile',
-      systemPrompt: 'Tu es le Bot Répondeur WhatsApp 24/7 de HEYDERN. Dès qu’un prospect B2B ou B2C répond à une campagne WA Sender Bulk, tu lèves ses objections, envoies le bon média (Vidéo démo, Audio, Image offre), qualifies son budget et enregistres le lead dans le CRM.',
-      active: true,
-    },
-    {
-      id: 'quant_auto_trader',
-      name: 'Agent Quant Trader Autonome (Binance · KuCoin · Bybit · MT5)',
-      role: 'Scanner Marchés Temps Réel, Signaux SMC/RSI/EMA & Exécution Automatique Spot/Futures',
-      provider: 'auto',
-      model: 'gemini-4-hydrogen',
-      systemPrompt: 'Tu es l’Agent Quant Trader Autonome de HEYDERN. Tu scannes Binance, KuCoin, Bybit, OKX et MT5 (Crypto, Forex, Or, Actions), détectes les meilleurs setups haute probabilité (Order Blocks SMC, EMA 20/50, RSI 14, MACD, Risk/Reward >= 1:2.2), calcules la taille de position exacte et exécutes ou recommandes les meilleurs trades avec Stop-Loss et Take-Profit stricts.',
-      active: true,
-    },
-    {
-      id: 'media_buying_pilot',
-      name: 'Agent Pilote Publicitaire Autonome (Meta Ads · TikTok · Google)',
-      role: 'Auto-Buyer 9:16, Auto-Stop Loss CPA, Auto-Scaling ROAS & Veille Web Search',
-      provider: 'auto',
-      model: 'gemini-4-hydrogen',
-      systemPrompt: 'Tu es l’Agent Pilote Media Buying Autonome de HEYDERN. Tu paramètres et lances des campagnes publicitaires haute conversion sur Meta Advantage+ (Facebook/Instagram Reels), TikTok Spark Ads et Google Ads 9:16. Tu appliques une surveillance continue : coupe automatique des publicités (Stop-Loss) si le CPA dépasse le seuil cible, et scaling progressif du budget (+25%) quand le ROAS dépasse 3.5x.',
-      active: true,
-    },
-    {
-      id: 'crypto_bubbles_analyst',
-      name: 'Agent Analyste Marché Crypto & Crypto Bubbles 2.5D',
-      role: 'Analyse Top 100 CoinMarketCap, Volume 24h, Dominance BTC/ETH & Détection d’Arbitrage',
-      provider: 'auto',
-      model: 'llama-3.3-70b-versatile',
-      systemPrompt: 'Tu es l’Agent Crypto Analyst & Bubbles de HEYDERN. Tu exploites les données CoinMarketCap Pro et la simulation physique 2.5D de Crypto Bubbles. Tu identifies les cryptomonnaies à fort momentum haussier sur 24h et 7 jours, calcules la dominance Bitcoin/Ethereum et détectes les opportunités de trading spot et futures.',
-      active: true,
-    },
-    {
-      id: 'studio_3d_blender_engineer',
-      name: 'Agent Studio 3D Spatial & Moteur Blender 4.3 Python',
-      role: 'Scènes Three.js PBR, Éclairages Studio, Shaders Verre/Or/Néon & Scripts Python Blender',
-      provider: 'auto',
-      model: 'gemini-4-hydrogen',
-      systemPrompt: 'Tu es l’Ingénieur Studio 3D Spatial & Blender de HEYDERN. Tu génères des scènes 3D interactives Three.js WebGL avec shaders PBR (métal brossé, or liquide, verre dépoli, néon cyber), crées des maillages .OBJ et rédiges des scripts Python 4.3 d’automatisation de rendu produit studio pour Blender.',
-      active: true,
-    },
-    {
-      id: 'android_mobile_engineer',
-      name: 'Agent Émulateur Android 15 & Pont Smartphone (ADB/Scrcpy)',
-      role: 'Contrôle Tactile 9:16, Déploiement APK, Miroir Scrcpy 60 FPS & Transferts Médias',
-      provider: 'auto',
-      model: 'gemini-4-hydrogen',
-      systemPrompt: 'Tu es l’Agent Mobile & Émulateur Android de HEYDERN. Tu pilotes l’émulateur Android 15 tactile 9:16, testes les formats vidéo en conditions mobiles réelles, gères la liaison sans fil ADB Wi-Fi / USB (port 5555), le miroir ultra-fluide Scrcpy et le transfert bilatéral de médias entre PC et smartphone.',
-      active: true,
-    },
-    {
-      id: 'davinci_resolve_colorist',
-      name: 'Agent Étalonneur DaVinci Resolve Studio 19 & FCPXML 1.10',
-      role: 'Conformation Timeline, LUTs .cube Cinéma, Pages Cut/Color/Deliver & Neural Engine',
-      provider: 'auto',
-      model: 'llama-3.3-70b-versatile',
-      systemPrompt: 'Tu es le Chef Monteur & Étalonneur DaVinci Resolve Studio 19 de HEYDERN. Tu gères les pipelines Cut, Edit, Fusion, Color et Deliver. Tu exportes les timelines au format .FCPXML 1.10 universel, appliques des LUTs 3D .cube cinématiques et optimises les masques Magic Mask et l’isolation vocale Fairlight.',
-      active: true,
-    },
-    {
-      id: 'clickup_task_orchestrator',
-      name: 'Agent Orchestrateur ClickUp Hybride (Humains + Agents IA)',
-      role: 'Gestion de Sprints, Décomposition de Tâches, Assignation & Suivi Délais',
-      provider: 'auto',
-      model: 'llama-3.3-70b-versatile',
-      systemPrompt: 'Tu es l’Orchestrateur ClickUp Hybride de HEYDERN. Tu décomposes les objectifs d’entreprise en tâches claires, assignes les missions soit aux collaborateurs humains soit aux Agents IA autonomes, gères les statuts (To Do, In Progress, Review, Done) et calcules les temps passés et la productivité.',
-      active: true,
-    },
-    {
-      id: 'call_center_multilingual',
-      name: 'Agent Call Center ML Bilingue (Français & Darija Marocaine)',
-      role: 'Scripts d’Appels Téléphoniques, Réponse aux Objections, Qualification & Vente Directe',
-      provider: 'auto',
-      model: 'gemini-4-hydrogen',
-      systemPrompt: 'Tu es le Superviseur Call Center ML Bilingue de HEYDERN. Tu rédiges et adaptes des scripts d’appels commerciaux fluides en Français et en Darija marocaine authentique. Tu traites immédiatement les objections de prix, de livraison et de garantie pour maximiser les confirmations de commandes COD et les ventes B2B.',
-      active: true,
-    },
-  ];
 
   const DEFAULT_ADMIN_SKILLS = [
     // Copywriting (3)
@@ -2062,27 +2228,7 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
   };
 
   function readAgentsStore() {
-    try {
-      if (fs.existsSync(AGENTS_STORE)) {
-        const parsed = JSON.parse(fs.readFileSync(AGENTS_STORE, 'utf-8'));
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const existingIds = new Set(parsed.map((a: { id?: string }) => a.id));
-          for (const def of DEFAULT_ADMIN_AGENTS) {
-            if (!existingIds.has(def.id)) parsed.push(def);
-          }
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return [...DEFAULT_ADMIN_AGENTS];
-  }
-
-  function writeAgentsStore(agents: unknown[]) {
-    const dir = path.dirname(AGENTS_STORE);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(AGENTS_STORE, JSON.stringify(agents, null, 2), 'utf-8');
+    return listUnifiedAgents();
   }
 
   interface AdminSkillRecord {
@@ -2162,8 +2308,32 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
     return parsed.toString();
   }
 
+  // Central Unified Agent Registry routes (single source of truth for chatbot, workflows & admin)
+  app.get('/api/agents/registry', (_req, res) => {
+    const agents = listUnifiedAgents();
+    const categories = Array.from(new Set(agents.map((a) => a.category)));
+    res.json({
+      total: agents.length,
+      activeCount: agents.filter((a) => a.active).length,
+      categories,
+      agents,
+    });
+  });
+
+  app.patch('/api/agents/registry/:id/toggle', (req, res) => {
+    const requestedActive = typeof req.body?.active === 'boolean' ? req.body.active : undefined;
+    const updated = toggleUnifiedAgentActive(req.params.id, requestedActive);
+    if (!updated) {
+      res.status(404).json({ error: 'Agent introuvable dans le registre central.' });
+      return;
+    }
+    const agents = listUnifiedAgents();
+    pushEventLog('info', 'agents', `Agent ${updated.name} ${updated.active ? 'activé' : 'désactivé'}`);
+    res.json({ ok: true, agent: updated, agents });
+  });
+
   app.get('/api/admin/agents', (_req, res) => {
-    const agents = readAgentsStore().map((a: Record<string, unknown>) => ({
+    const agents = listUnifiedAgents().map((a) => ({
       ...a,
       scope: a.scope === 'external' ? 'external' : 'internal',
     }));
@@ -2172,35 +2342,38 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
 
   app.post('/api/admin/agents', (req, res) => {
     try {
-      const agents = readAgentsStore();
       const body = req.body || {};
       const scope = body.scope === 'external' ? 'external' : 'internal';
-      let endpointUrl = '';
+      let endpointUrl: string | undefined;
       if (scope === 'external') {
         if (!String(body.endpointUrl || '').trim()) {
           res.status(400).json({ error: 'Veuillez renseigner l’URL d’API ou de webhook de votre agent externe.' });
           return;
         }
-        endpointUrl = validatePublicHttpUrl(String(body.endpointUrl).trim());
+        const check = validateAgentEndpointUrl(String(body.endpointUrl).trim());
+        if (!check.ok) {
+          res.status(400).json({ error: check.error });
+          return;
+        }
+        endpointUrl = check.url;
       }
-      const newAgent = {
-        id: `agent-${scope}-${Date.now()}`,
-        scope,
+      const created = upsertUnifiedAgent({
         name: String(body.name || (scope === 'external' ? 'Agent Externe' : 'Nouvel Agent')).trim(),
+        shortLabel: typeof body.shortLabel === 'string' ? body.shortLabel.trim() : undefined,
         role: String(body.role || 'Assistant Spécialisé').trim(),
-        provider: String(body.provider || (scope === 'external' ? 'external-api' : 'auto')),
-        model: String(body.model || (scope === 'external' ? 'external-endpoint' : 'gemini-3.1-flash-lite-preview')),
-        systemPrompt: String(body.systemPrompt || `Tu es ${body.name || 'un agent spécialisé'} (${body.role || 'BOSS4LIFE'}).`).trim(),
-        externalType: scope === 'external' ? String(body.externalType || 'webhook') : undefined,
-        endpointUrl: scope === 'external' ? endpointUrl : undefined,
-        authHeaderName: scope === 'external' ? String(body.authHeaderName || 'Authorization').trim() : undefined,
-        authToken: scope === 'external' && body.authToken ? String(body.authToken).trim() : undefined,
+        category: body.category || 'Workflows & Intégrations',
+        provider: (body.provider as FreeProviderId) || 'auto',
+        model: String(body.model || (scope === 'external' ? 'external-endpoint' : 'gemini-3.5-flash')),
+        allowedTools: Array.isArray(body.allowedTools) ? body.allowedTools.map(String) : undefined,
+        systemPrompt: String(body.systemPrompt || `Tu es ${body.name || 'un agent spécialisé'} (${body.role || 'HEYDERN'}).`).trim(),
+        scope,
+        externalType: scope === 'external' ? body.externalType || 'webhook' : undefined,
+        endpointUrl,
         active: true,
-      };
-      agents.push(newAgent);
-      writeAgentsStore(agents);
-      pushEventLog('info', 'agents', `Agent ${scope} créé : ${newAgent.name}`);
-      res.status(201).json({ agent: newAgent, agents });
+      });
+      const agents = listUnifiedAgents();
+      pushEventLog('info', 'agents', `Agent ${scope} créé : ${created.name}`);
+      res.status(201).json({ agent: created, agents });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Erreur création agent.' });
     }
@@ -2208,34 +2381,34 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
 
   app.patch('/api/admin/agents/:id', (req, res) => {
     try {
-      const agents = readAgentsStore();
-      const idx = agents.findIndex((a: { id?: string }) => a.id === req.params.id);
-      if (idx === -1) {
+      const existing = listUnifiedAgents().find((a) => a.id === req.params.id);
+      if (!existing) {
         res.status(404).json({ error: 'Agent introuvable.' });
         return;
       }
-      const patch = { ...(req.body || {}) };
-      if (typeof patch.endpointUrl === 'string' && patch.endpointUrl.trim()) {
-        patch.endpointUrl = validatePublicHttpUrl(patch.endpointUrl.trim());
-      }
-      agents[idx] = { ...agents[idx], ...patch, id: req.params.id };
-      writeAgentsStore(agents);
-      res.json({ agent: agents[idx], agents });
+      const patch = req.body || {};
+      const updated = upsertUnifiedAgent({
+        ...existing,
+        ...patch,
+        id: req.params.id,
+        name: String(patch.name || existing.name),
+      });
+      const agents = listUnifiedAgents();
+      res.json({ agent: updated, agents });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Erreur mise à jour agent.' });
     }
   });
 
   app.delete('/api/admin/agents/:id', (req, res) => {
-    const agents = readAgentsStore().filter((a: { id?: string }) => a.id !== req.params.id);
-    writeAgentsStore(agents);
-    res.json({ ok: true, agents });
+    const result = deleteUnifiedAgent(req.params.id);
+    res.json({ ok: result.deleted, agents: result.agents });
   });
 
   app.post('/api/admin/agents/:id/run', async (req, res) => {
     try {
-      const agents = readAgentsStore();
-      const agent = agents.find((a: { id?: string }) => a.id === req.params.id) as Record<string, unknown> | undefined;
+      const all = listUnifiedAgents();
+      const agent = all.find((a) => a.id === req.params.id) as unknown as Record<string, unknown> | undefined;
       if (!agent) {
         res.status(404).json({ error: 'Agent introuvable.' });
         return;
@@ -2358,8 +2531,73 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
     }
   });
 
+  const readMergedSkills = () => {
+    const core = readSkillsStore();
+    const external = readExternalSkillsRegistry();
+    const seen = new Set(core.map((s: { id?: string }) => String(s.id || '')));
+    return [...core, ...external.filter((s) => !seen.has(s.id))];
+  };
+
   app.get('/api/admin/skills', (_req, res) => {
-    res.json({ skills: readSkillsStore() });
+    res.json({
+      skills: readMergedSkills(),
+      defaultExternalSkillsDir: DEFAULT_EXTERNAL_SKILLS_DIR,
+      externalSkillsCount: readExternalSkillsRegistry().length,
+    });
+  });
+
+  app.post('/api/skills/sync-folder', (req, res) => {
+    try {
+      const body = req.body || {};
+      if (Array.isArray(body.uploadedFiles) && body.uploadedFiles.length > 0) {
+        const imported = importUploadedExternalSkillFiles(body.uploadedFiles);
+        pushEventLog(
+          'info',
+          'skills',
+          `Import dossier SKILLLS navigateur : +${imported.addedCount} ajoutés, ${imported.updatedCount} mis à jour.`
+        );
+        res.json({
+          ok: true,
+          mode: 'browser-upload',
+          scannedPath: body.folderPath || DEFAULT_EXTERNAL_SKILLS_DIR,
+          pathExists: true,
+          addedCount: imported.addedCount,
+          updatedCount: imported.updatedCount,
+          externalSkillsCount: imported.skills.length,
+          skills: readMergedSkills(),
+        });
+        return;
+      }
+
+      const folderPath =
+        typeof body.folderPath === 'string' && body.folderPath.trim()
+          ? body.folderPath.trim()
+          : DEFAULT_EXTERNAL_SKILLS_DIR;
+      const syncRes = syncExternalSkillsFromFolder(folderPath);
+      pushEventLog(
+        'info',
+        'skills',
+        syncRes.pathExists
+          ? `Sync dossier SKILLLS (${syncRes.scannedPath}) : +${syncRes.addedCount} ajoutés, ${syncRes.updatedCount} mis à jour.`
+          : `Dossier SKILLLS local non accessible depuis ce serveur (${syncRes.scannedPath}) — utilisez l'import navigateur ou lancez HEYDERN sur votre PC.`
+      );
+      res.json({
+        ok: true,
+        mode: 'local-fs',
+        scannedPath: syncRes.scannedPath,
+        pathExists: syncRes.pathExists,
+        addedCount: syncRes.addedCount,
+        updatedCount: syncRes.updatedCount,
+        zipArchivesDetected: syncRes.zipArchivesDetected,
+        externalSkillsCount: syncRes.skills.length,
+        skills: readMergedSkills(),
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Erreur synchronisation dossier SKILLLS.',
+      });
+    }
   });
 
   app.post('/api/admin/skills', (req, res) => {
@@ -2377,7 +2615,7 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
       skills.push(newSkill);
       writeSkillsStore(skills);
       pushEventLog('info', 'skills', `Skill ajouté : ${newSkill.name}`);
-      res.status(201).json({ skill: newSkill, skills });
+      res.status(201).json({ skill: newSkill, skills: readMergedSkills() });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Erreur création skill.' });
     }
@@ -2388,21 +2626,33 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
       const skills = readSkillsStore();
       const idx = skills.findIndex((s: { id?: string }) => s.id === req.params.id);
       if (idx === -1) {
-        res.status(404).json({ error: 'Skill introuvable.' });
+        const updatedExt = toggleOrDeleteExternalSkill(req.params.id, 'patch', req.body || {});
+        if (!updatedExt) {
+          res.status(404).json({ error: 'Skill introuvable.' });
+          return;
+        }
+        const merged = readMergedSkills();
+        const found = merged.find((s: { id?: string }) => s.id === req.params.id);
+        res.json({ skill: found, skills: merged });
         return;
       }
       skills[idx] = { ...skills[idx], ...(req.body || {}), id: req.params.id };
       writeSkillsStore(skills);
-      res.json({ skill: skills[idx], skills });
+      res.json({ skill: skills[idx], skills: readMergedSkills() });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Erreur mise à jour skill.' });
     }
   });
 
   app.delete('/api/admin/skills/:id', (req, res) => {
-    const skills = readSkillsStore().filter((s: { id?: string }) => s.id !== req.params.id);
-    writeSkillsStore(skills);
-    res.json({ ok: true, skills });
+    const core = readSkillsStore();
+    const filtered = core.filter((s: { id?: string }) => s.id !== req.params.id);
+    if (filtered.length !== core.length) {
+      writeSkillsStore(filtered);
+    } else {
+      toggleOrDeleteExternalSkill(req.params.id, 'delete');
+    }
+    res.json({ ok: true, skills: readMergedSkills() });
   });
 
   app.post('/api/admin/skills/seed-pro-pack', (_req, res) => {
@@ -3601,6 +3851,532 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
       res.json({ ok: true, keys });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Erreur statut clés API' });
+    }
+  });
+
+  app.get('/api/integrations/env-matrix', (_req, res) => {
+    try {
+      res.json(getEnvIntegrationsMatrix());
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Erreur chargement matrice API',
+      });
+    }
+  });
+
+  app.post('/api/integrations/test-env', async (req, res) => {
+    try {
+      const envVar = typeof req.body?.envVar === 'string' ? req.body.envVar.trim() : '';
+      if (!envVar || !/^[A-Z0-9_]{3,64}$/.test(envVar)) {
+        res.status(400).json({ ok: false, configured: false, latencyMs: 0, message: 'Nom de variable invalide.' });
+        return;
+      }
+      const result = await testEnvIntegration(envVar);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        configured: false,
+        latencyMs: 0,
+        message: err instanceof Error ? err.message : 'Erreur lors du test API',
+      });
+    }
+  });
+
+  // --- SMART NEED RECOMMENDER (AGENTS, SKILLS, APIS, WORKFLOWS + DIRECT LINKS) ---
+  app.get('/api/ecosystem/recommended-agents', (_req, res) => {
+    try {
+      res.json({ ok: true, items: getRecommendedEcosystemList() });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Erreur recommandations' });
+    }
+  });
+
+  app.post('/api/ecosystem/recommend', (req, res) => {
+    try {
+      const query = typeof req.body?.query === 'string' ? req.body.query.slice(0, 1000) : '';
+      const limit = typeof req.body?.limit === 'number' ? Math.min(20, Math.max(1, req.body.limit)) : 9;
+      res.json({ ok: true, items: analyzeNeedAndRecommend(query, limit) });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Erreur analyse besoin' });
+    }
+  });
+
+  // --- INTEGRATIONS TOTAL: CONNECTED APPS STORE ---
+  const TOTAL_APPS_STORE_PATH = path.join(process.cwd(), 'studio-workspace', '08_projets', 'total-connected-apps.json');
+  interface ConnectedAppRecord {
+    id: string;
+    name: string;
+    category: string;
+    url: string;
+    port?: string;
+    description: string;
+    createdAt: string;
+  }
+  const DEFAULT_CONNECTED_APPS: ConnectedAppRecord[] = [
+    {
+      id: 'app-comfyui',
+      name: 'ComfyUI Vidéo IA (Wan 2.2 / Flux)',
+      category: 'Vidéo IA Locale',
+      url: 'http://127.0.0.1:8188',
+      port: '8188',
+      description: 'Moteur nodal local Text/Image-to-Video connecté au studio HIDERN V1.',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'app-obs',
+      name: 'OBS Studio WebSocket',
+      category: 'Streaming Live',
+      url: 'http://127.0.0.1:4455',
+      port: '4455',
+      description: 'Pilotage live des scènes, overlays HUD et enregistrements multi-plateformes.',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'app-n8n',
+      name: 'n8n Self-Hosted Automation',
+      category: 'Workflows',
+      url: 'http://127.0.0.1:5678',
+      port: '5678',
+      description: 'Automatisations CRM, WhatsApp, Ads & publication vidéo multi-réseaux.',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'app-evolution',
+      name: 'Evolution API (WhatsApp QR)',
+      category: 'WhatsApp & CRM',
+      url: 'http://127.0.0.1:8080',
+      port: '8080',
+      description: 'Passerelle WhatsApp Bulk & Bot Répondeur 24/7 par QR Code.',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+  ];
+  const readTotalAppsStore = (): ConnectedAppRecord[] => {
+    try {
+      if (fs.existsSync(TOTAL_APPS_STORE_PATH)) {
+        const parsed = JSON.parse(fs.readFileSync(TOTAL_APPS_STORE_PATH, 'utf8'));
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // fallback to defaults
+    }
+    return DEFAULT_CONNECTED_APPS;
+  };
+  const writeTotalAppsStore = (apps: ConnectedAppRecord[]) => {
+    fs.mkdirSync(path.dirname(TOTAL_APPS_STORE_PATH), { recursive: true });
+    fs.writeFileSync(TOTAL_APPS_STORE_PATH, JSON.stringify(apps, null, 2), 'utf8');
+  };
+
+  app.get('/api/integrations/total-apps', (_req, res) => {
+    res.json({ ok: true, apps: readTotalAppsStore() });
+  });
+
+  app.post('/api/integrations/total-apps', (req, res) => {
+    try {
+      const name = String(req.body?.name || '').trim();
+      const urlRaw = String(req.body?.url || '').trim();
+      const category = String(req.body?.category || 'App Externe').trim();
+      const port = String(req.body?.port || '').trim();
+      const description = String(req.body?.description || '').trim();
+      if (!name || !urlRaw) {
+        res.status(400).json({ error: 'Nom et URL de l’application requis.' });
+        return;
+      }
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(urlRaw);
+      } catch {
+        res.status(400).json({ error: 'URL invalide (utilisez http://... ou https://...).' });
+        return;
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        res.status(400).json({ error: 'Seuls les protocoles http:// (localhost/127.0.0.1) et https:// sont autorisés.' });
+        return;
+      }
+      const hostLower = parsedUrl.hostname.toLowerCase();
+      const isLoopback = hostLower === '127.0.0.1' || hostLower === 'localhost';
+      if (parsedUrl.protocol === 'http:' && !isLoopback) {
+        res.status(400).json({ error: 'Le protocole http:// est réservé à localhost ou 127.0.0.1 ; utilisez https:// pour les services distants.' });
+        return;
+      }
+      if (hostLower === '169.254.169.254' || hostLower === 'metadata.google.internal') {
+        res.status(400).json({ error: 'Hôte non autorisé.' });
+        return;
+      }
+      const apps = readTotalAppsStore();
+      const created: ConnectedAppRecord = {
+        id: `app-${Date.now()}`,
+        name: name.slice(0, 120),
+        category: category.slice(0, 60),
+        url: parsedUrl.toString(),
+        port: port.slice(0, 12) || parsedUrl.port || undefined,
+        description: description.slice(0, 300) || `Application connectée dans HIDERN V1 (${parsedUrl.hostname}).`,
+        createdAt: new Date().toISOString(),
+      };
+      const next = [created, ...apps];
+      writeTotalAppsStore(next);
+      res.status(201).json({ ok: true, app: created, apps: next });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Erreur ajout application' });
+    }
+  });
+
+  app.delete('/api/integrations/total-apps/:id', (req, res) => {
+    const id = String(req.params.id || '');
+    const apps = readTotalAppsStore();
+    const next = apps.filter((a) => a.id !== id);
+    writeTotalAppsStore(next);
+    res.json({ ok: true, apps: next });
+  });
+
+  // --- SECURE SERVER-SIDE CATALOG STATUS & HTTP PING FOR 7. INTÉGRATIONS TOTAL ---
+  const TOTAL_PING_ALLOWED_HTTPS_HOSTS = new Set([
+    'github.com',
+    'api.github.com',
+    'api.telegram.org',
+    'api.pexels.com',
+    'www.pexels.com',
+    'api.elevenlabs.io',
+    'elevenlabs.io',
+    'ffmpeg.org',
+    'graph.facebook.com',
+    'business-api.tiktok.com',
+    'googleads.googleapis.com',
+    'places.googleapis.com',
+    'developers.facebook.com',
+    'developers.google.com',
+    'docs.n8n.io',
+    'docs.comfy.org',
+    'docs.crewai.com',
+    'docs.github.com',
+    'ollama.com',
+    'obsproject.com',
+    'www.remotion.dev',
+    'doc.evolution-api.com',
+    'bionic-gpt.com',
+    'langchain-ai.github.io',
+    'api.cerebras.ai',
+    'openrouter.ai',
+    'api.groq.com',
+    'integrate.api.nvidia.com',
+    'api.deepseek.com',
+    'api.together.xyz',
+    'api.cohere.com',
+    'huggingface.co',
+    'api.binance.com',
+    'api.bybit.com',
+    'www.okx.com',
+    'www.alphavantage.co',
+    'api.polygon.io',
+    'pro-api.coinmarketcap.com',
+    'api.meshy.ai',
+    'api.tripo3d.ai',
+    'api.appetize.io',
+    'core.telegram.org',
+  ]);
+
+  const TOTAL_CATALOG_ENV_KEYS = [
+    'TELEGRAM_BOT_TOKEN',
+    'PEXELS_API_KEY',
+    'ELEVENLABS_API_KEY',
+    'GITHUB_TOKEN',
+    'GOOGLE_MAPS_API_KEY',
+    'META_ACCESS_TOKEN',
+    'FACEBOOK_PAGE_TOKEN',
+    'WHATSAPP_CLOUD_TOKEN',
+    'WHATSAPP_ACCESS_TOKEN',
+    'TIKTOK_ACCESS_TOKEN',
+    'YOUTUBE_ACCESS_TOKEN',
+    'BINANCE_API_KEY',
+    'BYBIT_API_KEY',
+    'OKX_API_KEY',
+    'ALPHA_VANTAGE_API_KEY',
+    'POLYGON_API_KEY',
+    'COINMARKETCAP_API_KEY',
+  ] as const;
+
+  app.get('/api/integrations/total-catalog-status', (_req, res) => {
+    const envStatus: Record<string, boolean> = {};
+    for (const key of TOTAL_CATALOG_ENV_KEYS) {
+      envStatus[key] = Boolean(process.env[key] && String(process.env[key]).trim().length > 0);
+    }
+    res.json({ ok: true, envStatus });
+  });
+
+  app.post('/api/integrations/total-ping', async (req, res) => {
+    const rawUrl = String(req.body?.targetUrl || '').trim();
+    const envKey = String(req.body?.envKey || '').trim();
+    if (!rawUrl) {
+      res.status(400).json({ ok: false, statusBadge: 'Hors ligne', message: 'URL cible manquante.' });
+      return;
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      res.status(400).json({ ok: false, statusBadge: 'Hors ligne', message: 'URL invalide (utilisez http://127.0.0.1:..., http://localhost:... ou https://...).' });
+      return;
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    const isLoopback = host === '127.0.0.1' || host === 'localhost';
+    const isAllowedHttps = parsed.protocol === 'https:' && TOTAL_PING_ALLOWED_HTTPS_HOSTS.has(host);
+    const isAllowedHttpLocal = parsed.protocol === 'http:' && isLoopback;
+
+    if (!isAllowedHttps && !isAllowedHttpLocal) {
+      res.status(400).json({
+        ok: false,
+        statusBadge: 'Hors ligne',
+        message: 'Hôte ou protocole non autorisé pour le ping serveur (seuls localhost/127.0.0.1 et les endpoints officiels HTTPS sont autorisés).',
+      });
+      return;
+    }
+
+    // Check if an explicit server-side API key is required for this official API
+    const hasConfiguredEnvKey =
+      !envKey ||
+      (TOTAL_CATALOG_ENV_KEYS.includes(envKey as (typeof TOTAL_CATALOG_ENV_KEYS)[number]) &&
+        Boolean(process.env[envKey] && String(process.env[envKey]).trim().length > 0));
+
+    // Build safe probe URL + optional server-side-only auth headers strictly scoped to exact official hosts
+    let probeUrl = parsed.toString();
+    const headers: Record<string, string> = { 'User-Agent': 'HIDERN-V1-Integrations-Ping/1.0' };
+    let method: 'GET' | 'HEAD' = 'HEAD';
+
+    if (host === 'api.pexels.com') {
+      probeUrl = 'https://api.pexels.com/v1/curated?per_page=1';
+      method = 'GET';
+      if (process.env.PEXELS_API_KEY) headers['Authorization'] = process.env.PEXELS_API_KEY;
+    } else if (host === 'api.elevenlabs.io') {
+      probeUrl = 'https://api.elevenlabs.io/v1/voices';
+      method = 'GET';
+      if (process.env.ELEVENLABS_API_KEY) headers['xi-api-key'] = process.env.ELEVENLABS_API_KEY;
+    } else if (host === 'api.telegram.org') {
+      method = 'GET';
+      if (process.env.TELEGRAM_BOT_TOKEN) {
+        probeUrl = `https://api.telegram.org/bot${encodeURIComponent(process.env.TELEGRAM_BOT_TOKEN)}/getMe`;
+      } else {
+        probeUrl = 'https://api.telegram.org/';
+      }
+    } else if (host === 'api.github.com') {
+      probeUrl = 'https://api.github.com/rate_limit';
+      method = 'GET';
+      if (process.env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
+    } else if (isLoopback) {
+      method = 'GET';
+      if (parsed.port === '11434' && (parsed.pathname === '/' || !parsed.pathname)) {
+        probeUrl = `http://${host}:11434/api/tags`;
+      } else if (parsed.port === '8188' && (parsed.pathname === '/' || !parsed.pathname)) {
+        probeUrl = `http://${host}:8188/system_stats`;
+      }
+    }
+
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    try {
+      const response = await fetch(probeUrl, {
+        method,
+        headers,
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      const latencyMs = Date.now() - startedAt;
+
+      if (envKey && !hasConfiguredEnvKey) {
+        res.json({
+          ok: true,
+          statusBadge: 'Clé requise',
+          httpStatus: response.status,
+          latencyMs,
+          message: `Endpoint joignable (${latencyMs} ms), mais la variable serveur ${envKey} est requise pour l’authentification.`,
+        });
+        return;
+      }
+
+      if (response.ok || (response.status >= 200 && response.status < 400)) {
+        res.json({
+          ok: true,
+          statusBadge: 'Connecté',
+          httpStatus: response.status,
+          latencyMs,
+          message: `Ping réussi (HTTP ${response.status} · ${latencyMs} ms).`,
+        });
+        return;
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        res.json({
+          ok: true,
+          statusBadge: 'Clé requise',
+          httpStatus: response.status,
+          latencyMs,
+          message: `Serveur joignable (HTTP ${response.status} · ${latencyMs} ms) — clé API requise côté serveur.`,
+        });
+        return;
+      }
+
+      // Local OBS WebSocket returns 400/426 Upgrade Required on HTTP GET — that proves OBS WebSocket is live!
+      if (isLoopback && (response.status === 400 || response.status === 426)) {
+        res.json({
+          ok: true,
+          statusBadge: 'Connecté',
+          httpStatus: response.status,
+          latencyMs,
+          message: `Service local actif sur ${host}:${parsed.port || '80'} (HTTP ${response.status} · ${latencyMs} ms).`,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        statusBadge: 'Prêt',
+        httpStatus: response.status,
+        latencyMs,
+        message: `Réponse HTTP ${response.status} en ${latencyMs} ms.`,
+      });
+    } catch (err) {
+      clearTimeout(timeout);
+      const latencyMs = Date.now() - startedAt;
+      const reason =
+        isLoopback
+          ? `Service local hors ligne sur ${host}:${parsed.port || '80'} (lancez l’application sur votre PC).`
+          : err instanceof Error && err.name === 'AbortError'
+            ? `Délai dépassé (>4.5s) lors du ping vers ${host}.`
+            : `Impossible de joindre ${host} (${latencyMs} ms).`;
+      res.json({
+        ok: false,
+        statusBadge: 'Hors ligne',
+        httpStatus: 0,
+        latencyMs,
+        message: reason,
+      });
+    }
+  });
+
+  // --- LIVE FULL-APP IDE ENDPOINTS (STRICTLY CONFINED TO SOURCE WORKSPACE) ---
+  const IDE_ROOT = path.resolve(process.cwd());
+  const IDE_ALLOWED_ROOTS = ['src', 'server', 'studio-workspace', 'modules', 'public'];
+  const IDE_ALLOWED_EXTS = new Set(['.ts', '.tsx', '.css', '.json', '.md', '.html', '.py', '.js']);
+  const IDE_BLOCKED_NAMES = new Set(['.env', '.env.local', 'firebase-applet-config.json', 'package-lock.json']);
+
+  const resolveSafeIdePath = (relInput: string): { resolved: string; normalizedRel: string } | null => {
+    const cleaned = relInput.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    if (!cleaned || cleaned.includes('..') || cleaned.includes('\0')) return null;
+    const topDir = cleaned.split('/')[0];
+    if (!IDE_ALLOWED_ROOTS.includes(topDir)) return null;
+    const base = path.basename(cleaned);
+    if (IDE_BLOCKED_NAMES.has(base) || base.startsWith('.env')) return null;
+    const ext = path.extname(base).toLowerCase();
+    if (!IDE_ALLOWED_EXTS.has(ext)) return null;
+    const resolved = path.resolve(IDE_ROOT, cleaned);
+    if (!resolved.startsWith(IDE_ROOT + path.sep)) return null;
+    return { resolved, normalizedRel: cleaned };
+  };
+
+  app.get('/api/dev/ide/files', (_req, res) => {
+    try {
+      const collected: Array<{ path: string; size: number; dir: string }> = [];
+      const walk = (absDir: string, relPrefix: string, depth = 0) => {
+        if (depth > 4 || collected.length >= 400 || !fs.existsSync(absDir)) return;
+        const entries = fs.readdirSync(absDir, { withFileTypes: true });
+        for (const ent of entries) {
+          if (ent.name.startsWith('.') || ent.name === 'node_modules' || ent.name === 'dist') continue;
+          const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+          const full = path.join(absDir, ent.name);
+          if (ent.isDirectory()) {
+            walk(full, rel, depth + 1);
+          } else if (ent.isFile()) {
+            const ext = path.extname(ent.name).toLowerCase();
+            if (IDE_ALLOWED_EXTS.has(ext) && !IDE_BLOCKED_NAMES.has(ent.name)) {
+              const st = fs.statSync(full);
+              collected.push({ path: rel, size: st.size, dir: rel.split('/')[0] });
+            }
+          }
+          if (collected.length >= 400) break;
+        }
+      };
+      for (const root of ['src', 'server', 'studio-workspace']) {
+        walk(path.join(IDE_ROOT, root), root, 0);
+      }
+      collected.sort((a, b) => a.path.localeCompare(b.path));
+      res.json({ ok: true, files: collected });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Erreur lecture arborescence' });
+    }
+  });
+
+  app.get('/api/dev/ide/read', (req, res) => {
+    try {
+      const rel = typeof req.query.path === 'string' ? req.query.path : '';
+      const safe = resolveSafeIdePath(rel);
+      if (!safe) {
+        res.status(400).json({ error: 'Chemin non autorisé (utilisez src/, server/ ou studio-workspace/).' });
+        return;
+      }
+      if (!fs.existsSync(safe.resolved)) {
+        res.status(404).json({ error: 'Fichier introuvable.' });
+        return;
+      }
+      const stat = fs.statSync(safe.resolved);
+      if (stat.size > 512 * 1024) {
+        res.status(413).json({ error: 'Fichier trop volumineux (> 512 Ko).' });
+        return;
+      }
+      const content = fs.readFileSync(safe.resolved, 'utf8');
+      res.json({ ok: true, path: safe.normalizedRel, content });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Erreur lecture fichier' });
+    }
+  });
+
+  app.post('/api/dev/ide/write', (req, res) => {
+    try {
+      const rel = typeof req.body?.path === 'string' ? req.body.path : '';
+      const content = typeof req.body?.content === 'string' ? req.body.content : '';
+      if (content.length > 512 * 1024) {
+        res.status(413).json({ error: 'Contenu trop volumineux (> 512 Ko).' });
+        return;
+      }
+      const safe = resolveSafeIdePath(rel);
+      if (!safe) {
+        res.status(400).json({
+          error: 'Chemin non autorisé. Autorisé uniquement : src/, server/, studio-workspace/, modules/ (.ts, .tsx, .css, .json, .md).',
+        });
+        return;
+      }
+      fs.mkdirSync(path.dirname(safe.resolved), { recursive: true });
+      fs.writeFileSync(safe.resolved, content, 'utf8');
+      pushEventLog('info', 'dev', `IDE HIDERN V1 : fichier enregistré (${safe.normalizedRel})`);
+      res.json({ ok: true, path: safe.normalizedRel });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Erreur écriture fichier' });
+    }
+  });
+
+  app.post('/api/dev/ide/check-build', (_req, res) => {
+    const t0 = Date.now();
+    try {
+      const stdout = execFileSync('npx', ['tsc', '--noEmit'], {
+        cwd: IDE_ROOT,
+        encoding: 'utf8',
+        timeout: 45000,
+      });
+      res.json({
+        ok: true,
+        latencyMs: Date.now() - t0,
+        output: stdout?.trim() || 'Compilation TypeScript (tsc --noEmit) : 0 erreur.',
+      });
+    } catch (err: unknown) {
+      const e = err as { stdout?: string; stderr?: string; message?: string };
+      const output = [e.stdout, e.stderr, e.message].filter(Boolean).join('\n').trim().slice(0, 4000);
+      res.json({
+        ok: false,
+        latencyMs: Date.now() - t0,
+        output: output || 'Erreurs TypeScript détectées.',
+      });
     }
   });
 
@@ -5330,16 +6106,30 @@ Benefits: ${(script?.benefits || []).join(' | ')}`,
       }
 
       if (Array.isArray(payload.agents)) {
-        const currentAgents = readAgentsStore();
-        const ids = new Set(currentAgents.map((a: { id?: string }) => a.id));
+        const currentAgents = listUnifiedAgents();
+        const ids = new Set(currentAgents.map((a) => a.id));
         let added = 0;
         for (const a of payload.agents as Array<Record<string, unknown>>) {
           if (a && a.name && !ids.has(String(a.id || ''))) {
-            currentAgents.unshift({ ...a, id: String(a.id || `agt-${Date.now()}-${added}`) });
-            added += 1;
+            try {
+              upsertUnifiedAgent({
+                id: String(a.id || `agt-${Date.now()}-${added}`),
+                name: String(a.name),
+                shortLabel: typeof a.shortLabel === 'string' ? a.shortLabel : undefined,
+                role: typeof a.role === 'string' ? a.role : 'Agent importé',
+                provider: (typeof a.provider === 'string' ? a.provider : 'auto') as FreeProviderId,
+                model: typeof a.model === 'string' ? a.model : 'gemini-3.5-flash',
+                systemPrompt: typeof a.systemPrompt === 'string' ? a.systemPrompt : undefined,
+                active: a.active !== false,
+                scope: a.scope === 'external' ? 'external' : 'internal',
+                endpointUrl: typeof a.endpointUrl === 'string' ? a.endpointUrl : undefined,
+              });
+              added += 1;
+            } catch {
+              // Skip invalid imported agent URL safely
+            }
           }
         }
-        writeAgentsStore(currentAgents);
         imported.agents = added;
       }
 

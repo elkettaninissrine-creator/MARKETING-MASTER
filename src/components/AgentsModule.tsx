@@ -28,6 +28,7 @@ import {
   runAdminAgentApi,
   updateAdminAgentApi,
 } from '../services/studioApi';
+import { AgentsNeedRecommenderPanel } from './AgentsNeedRecommenderPanel';
 
 interface AgentsModuleProps {
   project?: CampaignProject;
@@ -717,6 +718,22 @@ export function AgentsModule({ project }: AgentsModuleProps) {
         </section>
       )}
 
+      {/* RADAR INTELLIGENT: AGENTS, SKILLS, APIS & WORKFLOWS A AJOUTER + LIENS DIRECTS */}
+      <AgentsNeedRecommenderPanel
+        onAddQuickAgent={async (preset) => {
+          await createAdminAgentApi({
+            name: preset.name,
+            role: preset.role,
+            provider: preset.provider,
+            model: preset.model,
+            systemPrompt: preset.systemPrompt,
+            scope: 'internal',
+          });
+          setNotice(`Agent "${preset.name}" ajouté à vos Agents Internes HIDERN V1 !`);
+          await loadAll();
+        }}
+      />
+
       {/* SECTION 1: AGENTS INTERNES DE L'APP */}
       {(activeSection === 'all' || activeSection === 'internal') && (
         <section className="space-y-4">
@@ -728,7 +745,7 @@ export function AgentsModule({ project }: AgentsModuleProps) {
                   1. Agents Internes de l’Application ({internalAgents.length})
                 </h2>
                 <p className="text-[11px] text-[#A896A0]">
-                  Agents natifs intégrés au moteur HEYDERN (CEO Master, Réalisateur, Copywriter, Closer CRM, Streamer, Model...).
+                  Agents natifs intégrés au moteur HIDERN V1 (CEO Master, Réalisateur, Copywriter, Closer CRM, Streamer, Model...).
                 </p>
               </div>
             </div>

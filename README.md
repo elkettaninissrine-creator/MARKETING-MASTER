@@ -1,11 +1,30 @@
-# HEYDERN — Manuel Officiel Complet (AI Video, Streaming & Business Studio)
+<p align="center">
+  <img src="docs/screenshots/hidern-v1-logo.jpg" alt="Logo HIDERN V1" width="140" />
+</p>
+
+# HIDERN V1 — Manuel Officiel Complet (AI Video, Streaming & Business Studio)
 
 > **Plateforme tout-en-un de Production Vidéo IA illimitée, Streaming Live & OBS, Studio 3D Spatial, Émulation & Pilotage Android, Media Buying Autonome & Web Search, Prospection Google Maps + WA Sender, Hub Bureautique, CRM, RH, ClickUp Hybride, Agents IA, Workflows `n8n-master`, Contrôle Total du PC Windows (`8765`) & Distribution Multi-Plateformes (`Web PWA` · `Windows .exe` · `Android .apk`).**
 
 ---
 
-## Table des Matières Complète (100 % des Modules HEYDERN)
+## Aperçu de l'Interface — HIDERN V1
 
+### Studio de Création & Montage Vidéo IA (`3. Éditeur`)
+![HEYDERN v1 — Studio de Création & Montage Vidéo IA](docs/screenshots/heydern-v1-editor-studio.jpg)
+
+| Super-Agent Copilote & Auto-Router 16 LLM (`1. Copilote`) | Éditeur Pro Multi-Pistes & Studio 3D (`4. Éditeur Pro`) |
+| :---: | :---: |
+| ![HEYDERN v1 — Super-Agent Copilote & Auto-Router Multi-LLM](docs/screenshots/heydern-v1-copilot-router.jpg) | ![HEYDERN v1 — Éditeur Pro Multi-Pistes FilmCraft-Lite & DaVinci](docs/screenshots/heydern-v1-pro-editor.jpg) |
+
+### Hub d'Intégrations API, 16 Moteurs LLM & Modules Locaux (`7. Intégrations API & Plateformes`)
+![HEYDERN v1 — Hub d'Intégrations API & Modules Locaux](docs/screenshots/heydern-v1-integrations-hub.jpg)
+
+---
+
+## Table des Matières Complète (100 % des Modules HIDERN V1)
+
+- ⚡ **[Accès Direct Cliquable : Toutes les APIs, Skills, Workflows & Agents GitHub](#17-annuaire-cliquable-direct--toutes-les-apis-skills-workflows--agents-github)**
 1. [Architecture Générale & Comptes Multi-Utilisateurs](#1-architecture-générale--comptes-multi-utilisateurs)
 2. [Installation Multi-Formats : Web PWA, Windows (.exe), Android (.apk) & Installateur PC 1-Clic](#2-installation-multi-formats--web-pwa-windows-exe-android-apk--installateur-pc-1-clic)
 3. [Les 12 Dossiers Auto-Créés (`studio-workspace/`)](#3-les-12-dossiers-auto-créés-studio-workspace)
@@ -241,3 +260,96 @@ Dans l’onglet **`Build, QA & Kit de Livraison`** (`AdminModule.tsx` + `Release
 - **Pont PC `8765` ou Ollama `11434` déconnecté ?** Double-cliquez sur **`Lancer_HEYDERN_Bridge.bat`** sur votre Bureau ou exécutez **`INSTALL_HEYDERN_PC.bat`**.
 - **Capture caméra/écran bloquée ?** Autorisez caméra, micro et partage d’écran sur `http://localhost:3000` ou HTTPS.
 - **Quota Google Maps / Workspace expiré ?** Vérifiez votre clé Google Maps ou régénérez un jeton OAuth2 frais (validité ~60 min).
+
+---
+
+## 17. Annuaire Cliquable Direct : Toutes les APIs, Skills, Workflows & Agents GitHub
+
+Cliquez directement depuis GitHub sur n'importe quel lien ci-dessous pour créer vos clés API ou cloner les dépôts open-source dans **HIDERN V1** :
+
+### A. LLMs Gratuits, Voix, Médias & Google Maps
+| Service | Variable Secrets (`.env`) | Lien Direct Console API |
+|---|---|---|
+| Google AI Studio (Gemini Free) | `GEMINI_API_KEY` | [Ouvrir Google AI Studio](https://aistudio.google.com/apikey) |
+| Groq Cloud Free (Llama / Qwen / Whisper) | `GROQ_API_KEY` | [Ouvrir Groq Console](https://console.groq.com/keys) |
+| OpenRouter `:free` (Secours Anti-429) | `OPENROUTER_API_KEY` | [Ouvrir OpenRouter](https://openrouter.ai/keys) |
+| GitHub Models Free | `GITHUB_TOKEN` | [Ouvrir GitHub Tokens](https://github.com/settings/tokens) |
+| Mistral AI Free Tier | `MISTRAL_API_KEY` | [Ouvrir Mistral Console](https://console.mistral.ai/api-keys) |
+| NVIDIA NIM Free | `NVIDIA_API_KEY` | [Ouvrir NVIDIA Build](https://build.nvidia.com/explore/discover) |
+| SambaNova Cloud Free | `SAMBANOVA_API_KEY` | [Ouvrir SambaNova](https://cloud.sambanova.ai/apis) |
+| Hugging Face Inference Free | `HF_TOKEN` | [Ouvrir Hugging Face](https://huggingface.co/settings/tokens) |
+| Cohere Free Tier | `COHERE_API_KEY` | [Ouvrir Cohere](https://dashboard.cohere.com/api-keys) |
+| DeepSeek API | `DEEPSEEK_API_KEY` | [Ouvrir DeepSeek](https://platform.deepseek.com/api_keys) |
+| Together AI | `TOGETHER_API_KEY` | [Ouvrir Together AI](https://api.together.xyz/settings/api-keys) |
+| Cloudflare Workers AI | `CLOUDFLARE_API_TOKEN` | [Ouvrir Cloudflare](https://dash.cloudflare.com/profile/api-tokens) |
+| Cerebras Cloud Free | `CEREBRAS_API_KEY` | [Ouvrir Cerebras](https://cloud.cerebras.ai) |
+| ElevenLabs Voice & Clone | `ELEVENLABS_API_KEY` | [Ouvrir ElevenLabs](https://elevenlabs.io/app/settings/api-keys) |
+| Pexels HD Stock Vidéos | `PEXELS_API_KEY` | [Ouvrir Pexels API](https://www.pexels.com/api/) |
+| Pixabay Stock Médias | `PIXABAY_API_KEY` | [Ouvrir Pixabay API](https://pixabay.com/api/docs/) |
+| Google Maps Places | `GOOGLE_MAPS_API_KEY` | [Ouvrir Google Cloud](https://console.cloud.google.com/apis/credentials) |
+| Luma Dream Machine | `LUMA_API_KEY` | [Ouvrir Luma Labs](https://lumalabs.ai/dream-machine/api/keys) |
+| Runway Gen-3 / Gen-4 | `RUNWAY_API_KEY` | [Ouvrir Runway Dev](https://dev.runwayml.com/) |
+| Kling AI Video | `KLING_API_KEY` | [Ouvrir Kling AI](https://app.klingai.com/global/dev/document-api) |
+| Black Forest Labs (Flux Pro) | `BFL_API_KEY` | [Ouvrir BFL API](https://api.bfl.ml/) |
+
+### B. Réseaux Sociaux, Ads, Telegram & WhatsApp
+| Plateforme | Variable Secrets (`.env`) | Lien Direct Console |
+|---|---|---|
+| Facebook Pages & Meta Ads | `FACEBOOK_PAGE_TOKEN` / `META_ADS_ACCESS_TOKEN` | [Meta for Developers](https://developers.facebook.com/apps/) |
+| Instagram Graph API | `INSTAGRAM_ACCESS_TOKEN` | [Meta for Developers](https://developers.facebook.com/apps/) |
+| WhatsApp Cloud & Bot | `WHATSAPP_CLOUD_TOKEN` / `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` | [WhatsApp Cloud Meta](https://developers.facebook.com/apps/) |
+| Evolution API (WhatsApp QR) | `WHATSAPP_GATEWAY_URL` / `WHATSAPP_GATEWAY_API_KEY` | [GitHub Evolution API](https://github.com/EvolutionAPI/evolution-api) |
+| TikTok & Spark Ads | `TIKTOK_ACCESS_TOKEN` | [TikTok Developers](https://developers.tiktok.com/apps/) |
+| YouTube Data API v3 | `YOUTUBE_ACCESS_TOKEN` | [YouTube API Console](https://console.cloud.google.com/apis/library/youtube.googleapis.com) |
+| Snapchat Spotlight & Ads | `SNAPCHAT_ACCESS_TOKEN` | [Snap Kit Portal](https://kit.snapchat.com/portal/) |
+| LinkedIn Pages & Vidéo | `LINKEDIN_ACCESS_TOKEN` | [LinkedIn Developers](https://www.linkedin.com/developers/apps) |
+| X / Twitter API v2 | `X_ACCESS_TOKEN` | [X Developer Portal](https://developer.x.com/en/portal/dashboard) |
+| Pinterest Video Pins | `PINTEREST_ACCESS_TOKEN` | [Pinterest Developers](https://developers.pinterest.com/apps/) |
+| Telegram Bot Télécommande | `TELEGRAM_BOT_TOKEN` / `ALLOWED_TELEGRAM_CHAT_IDS` | [Ouvrir @BotFather](https://t.me/BotFather) · [@userinfobot](https://t.me/userinfobot) |
+
+### C. Trading, Exchanges & Marchés Financiers
+| Plateforme | Variables Secrets (`.env`) | Lien Direct Console |
+|---|---|---|
+| Binance | `BINANCE_API_KEY` / `BINANCE_API_SECRET` | [Binance API Management](https://www.binance.com/en/my/settings/api-management) |
+| KuCoin | `KUCOIN_API_KEY` / `KUCOIN_API_SECRET` / `KUCOIN_API_PASSPHRASE` | [KuCoin API](https://www.kucoin.com/account/api) |
+| Bybit Unified v5 | `BYBIT_API_KEY` / `BYBIT_API_SECRET` | [Bybit API Management](https://www.bybit.com/app/user/api-management) |
+| OKX v5 | `OKX_API_KEY` / `OKX_API_SECRET` | [OKX API](https://www.okx.com/account/my-api) |
+| Alpha Vantage (Bourse / Forex) | `ALPHA_VANTAGE_API_KEY` | [Alpha Vantage Free Key](https://www.alphavantage.co/support/#api-key) |
+| Polygon.io (Actions / Crypto) | `POLYGON_API_KEY` | [Polygon Dashboard](https://polygon.io/dashboard/api-keys) |
+| CoinMarketCap Pro | `COINMARKETCAP_API_KEY` | [CoinMarketCap Pro](https://pro.coinmarketcap.com/account) |
+
+### D. Packs de Skills IA (Liens Directs GitHub)
+| Pack de Skills | Usage dans HIDERN V1 | Lien GitHub Direct |
+|---|---|---|
+| **MarketingSkills** | Growth, Copywriting, Hooks, SEO & CRO | [github.com/coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) |
+| **Seedance 2.0 Prompt Library** | Prompts & mouvements fluides vidéo IA | [github.com/gracech0322-cmd/seedance-2-prompt-library](https://github.com/gracech0322-cmd/seedance-2-prompt-library) |
+| **Agent Skills Official (`SKILL.md`)** | Bibliothèque modulaire de skills agents | [github.com/anthropics/skills](https://github.com/anthropics/skills) |
+| **OpenMontage (700+ Skills)** | 12 pipelines montage vidéo & outils | [Rechercher OpenMontage sur GitHub](https://github.com/search?q=OpenMontage&type=repositories) |
+| **video-shotcraft (150+ Recettes)** | Mouvements caméra & timing Remotion | [Rechercher video-shotcraft sur GitHub](https://github.com/search?q=video-shotcraft&type=repositories) |
+| **Generative-Media-Skills** | Skills multimodaux Image / Vidéo / Audio | [Rechercher Generative-Media-Skills sur GitHub](https://github.com/search?q=Generative-Media-Skills&type=repositories) |
+
+### E. Workflows & Moteurs Vidéo / Streaming / Mobile (Liens Directs GitHub)
+| Moteur / Workflow | Port / Rôle | Lien GitHub Direct |
+|---|---|---|
+| **n8n** | Automatisation nodale CRM, Ads, WhatsApp (`5678`) | [github.com/n8n-io/n8n](https://github.com/n8n-io/n8n) |
+| **ComfyUI** | Pipelines nodaux Text/Image-to-Video (`8188`) | [github.com/Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) |
+| **Wan 2.2** | Modèle vidéo IA open-source cinéma | [github.com/Wan-Video/Wan2.2](https://github.com/Wan-Video/Wan2.2) |
+| **Wan2GP** | Génération vidéo locale GPU-Poor (`7860`) | [github.com/deepbeepmeep/Wan2GP](https://github.com/deepbeepmeep/Wan2GP) |
+| **LTX-Video** | Génération vidéo temps réel Lightricks | [github.com/Lightricks/LTX-Video](https://github.com/Lightricks/LTX-Video) |
+| **MoneyPrinterTurbo** | Usine auto Shorts / Reels MP4 9:16 | [github.com/harry0703/MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) |
+| **Remotion** | Rendu vidéo programmatique React 1080p/4K | [github.com/remotion-dev/remotion](https://github.com/remotion-dev/remotion) |
+| **OBS Studio** | Streaming Live WebSocket (`4455`) | [github.com/obsproject/obs-studio](https://github.com/obsproject/obs-studio) |
+| **Scrcpy (ADB Android)** | Miroir & pont smartphone (`5555`) | [github.com/Genymobile/scrcpy](https://github.com/Genymobile/scrcpy) |
+| **Evolution API** | Passerelle WhatsApp QR Code (`8080`) | [github.com/EvolutionAPI/evolution-api](https://github.com/EvolutionAPI/evolution-api) |
+| **FFmpeg Win64 GPL** | Encodage natif MP4 & audio | [gyan.dev/ffmpeg/builds](https://www.gyan.dev/ffmpeg/builds/) |
+
+### F. Frameworks Multi-Agents & Moteurs Locaux (Liens Directs GitHub)
+| Framework d'Agents | Rôle dans HIDERN V1 | Lien GitHub Direct |
+|---|---|---|
+| **HKUDS / ViMax** | Multi-Agents Réalisateur, Scénariste & Producteur Vidéo | [github.com/HKUDS/ViMax](https://github.com/HKUDS/ViMax) |
+| **LangGraph** | Graphes d'agents avec mémoire persistante | [github.com/langchain-ai/langgraph](https://github.com/langchain-ai/langgraph) |
+| **CrewAI** | Équipes multi-rôles (CEO, Closer CRM, Media Buyer) | [github.com/crewAIInc/crewAI](https://github.com/crewAIInc/crewAI) |
+| **AutoGen** | Orchestration multi-agents autonomes Microsoft | [github.com/microsoft/autogen](https://github.com/microsoft/autogen) |
+| **BionicGPT** | Agents RAG locaux privés (`8000`) | [github.com/bionic-gpt/bionic-gpt](https://github.com/bionic-gpt/bionic-gpt) |
+| **Nous Hermes Function Calling** | Agent spécialisé exécution d'outils & JSON | [github.com/NousResearch/Hermes-Function-Calling](https://github.com/NousResearch/Hermes-Function-Calling) |
+| **Ollama** | Moteur LLM 100 % local (`qwen3:8b`, `11434`) | [github.com/ollama/ollama](https://github.com/ollama/ollama) |

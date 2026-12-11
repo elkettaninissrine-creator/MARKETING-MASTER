@@ -41,6 +41,8 @@ import {
   ChatClientDirectives,
   fetchBuilderConfigApi,
   FreeProviderId,
+  generateAiImageApi,
+  generateAiVideoApi,
   generateFiveScripts,
   observePersonalMlApi,
   saveProjectToWorkspaceApi,
@@ -61,7 +63,7 @@ import {
   ProductBrief,
   VideoExportQuality,
 } from './types/campaign';
-import { ExportStatus, VideoStage, VideoStageHandle } from './components/VideoStage';
+import { ExportStatus, RenderedMp4Info, VideoStage, VideoStageHandle } from './components/VideoStage';
 import { MediaManagerPanel } from './components/MediaManagerPanel';
 import { StepCopilotMaster } from './components/StepCopilotMaster';
 import { AiActionChatbot } from './components/AiActionChatbot';
@@ -242,7 +244,7 @@ const FUNNEL_STEPS: { id: FunnelStep; label: string }[] = [
   { id: 'pro-editor', label: '4. Éditeur Pro' },
   { id: 'autopilot', label: '5. Workflows' },
   { id: 'publish', label: '6. Publier' },
-  { id: 'api', label: '7. Intégrations API & Plateformes' },
+  { id: 'api', label: '7. Intégrations Total' },
 ];
 
 const SUITE_CATEGORIES: Array<{
@@ -333,6 +335,7 @@ export default function App() {
   const [showReadMeBook, setShowReadMeBook] = useState(false);
   const [showAllModulesMenu, setShowAllModulesMenu] = useState(false);
   const [showStudioSafeZones, setShowStudioSafeZones] = useState(false);
+  const [latestRenderedMp4, setLatestRenderedMp4] = useState<RenderedMp4Info | null>(null);
   const [builderConfig, setBuilderConfig] = useState<AppBuilderConfig | null>(null);
   const [activeCustomModuleId, setActiveCustomModuleId] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<ExportStatus>({
@@ -469,7 +472,7 @@ export default function App() {
         return;
       }
       void stageRef.current?.startExport({
-        filenamePrefix: `${project.name || 'HEYDERN'}-lot-${batchIndex + 1}`,
+        filenamePrefix: `${project.name || 'HIDERN-V1'}-lot-${batchIndex + 1}`,
         onComplete: () => {
           setBatchCompletedCount((c) => c + 1);
           setBatchIndex((i) => i + 1);
@@ -575,7 +578,7 @@ export default function App() {
     setProjectSaveNotice(null);
     try {
       const res = await saveProjectToWorkspaceApi({
-        filename: project.name || 'Projet HEYDERN',
+        filename: project.name || 'Projet HIDERN V1',
         project,
       });
       setProjectSaveNotice(`Sauvegardé dans 08_projets/${res.file.name}`);
@@ -597,7 +600,7 @@ export default function App() {
       const topic =
         project.brief.productName.trim() ||
         project.name.trim() ||
-        'Campagne Publicitaire HEYDERN';
+        'Campagne Publicitaire HIDERN V1';
       const variations: BatchVideoVariation[] = [];
       let scriptsPool: AdScriptCopy[] = [];
       try {
@@ -767,6 +770,20 @@ export default function App() {
     const briefIn = artifacts.brief || {};
     const winning = artifacts.winningScript;
     const audioUrl = artifacts.audioFileUrl || artifacts.audioDataUrl;
+    const topicSeed =
+      briefIn.topic ||
+      briefIn.productName ||
+      winning?.hookTitle ||
+      project.brief.productName ||
+      run.workflowName ||
+      'Spot vidéo moderne cinématique';
+    const targetFormat = artifacts.format || project.format || '9:16';
+
+    const needsVisualAutoFill =
+      !artifacts.mediaVideoUrl &&
+      (!artifacts.mediaImageUrls || artifacts.mediaImageUrls.length === 0) &&
+      !project.videoSrc &&
+      project.variants.length === 0;
 
     updateProject((p) => {
       const nextBrief: ProductBrief = {
@@ -785,7 +802,7 @@ export default function App() {
       return {
         ...p,
         name: nextName,
-        format: artifacts.format || p.format,
+        format: targetFormat,
         language: artifacts.language || p.language,
         brief: nextBrief,
         script: winning
@@ -828,11 +845,56 @@ export default function App() {
             : p.variants,
       };
     });
+
     setStep('studio');
-    if (autoExportVideo) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (needsVisualAutoFill) {
+      setProjectSaveNotice('Génération automatique des visuels IA & flux vidéo pour le workflow...');
+      const aspectRatio = targetFormat === '16:9' ? '16:9' : targetFormat === '1:1' ? '1:1' : '9:16';
+      void Promise.all([
+        generateAiVideoApi({
+          prompt: topicSeed,
+          durationSec: project.customDurationSec || 15,
+          format: targetFormat,
+          engine: 'auto',
+        }).catch(() => null),
+        generateAiImageApi({
+          prompt: `Cinematic hero commercial visual of ${topicSeed}, dramatic studio lighting, ultra detailed 8k`,
+          aspectRatio,
+          engine: 'auto',
+        }).catch(() => null),
+        generateAiImageApi({
+          prompt: `Dynamic close-up showcase of ${topicSeed} in action, vibrant lighting, high resolution 8k`,
+          aspectRatio,
+          engine: 'auto',
+        }).catch(() => null),
+      ]).then(([vidRes, img1, img2]) => {
+        const autoVariants: MediaVariant[] = [img1, img2]
+          .filter((x): x is NonNullable<typeof x> => Boolean(x?.imageUrl))
+          .map((img, idx) => ({
+            id: `wf-ai-${Date.now()}-${idx}`,
+            label: idx === 0 ? 'Scène IA · Hook' : 'Scène IA · Action',
+            sublabel: img.engine,
+            swatch: SWATCH_CYCLE[idx % SWATCH_CYCLE.length],
+            src: img.imageUrl,
+            included: true,
+            isHero: idx === 0,
+          }));
+        updateProject((p) => ({
+          ...p,
+          videoSrc: vidRes?.videoUrl || p.videoSrc,
+          variants: autoVariants.length > 0 ? [...autoVariants, ...p.variants] : p.variants,
+          heroVariantId: autoVariants[0]?.id || p.heroVariantId,
+        }));
+        setProjectSaveNotice('Visuels IA & vidéo chargés dans le lecteur HIDERN V1.');
+        if (autoExportVideo) {
+          setPendingAutoExport(true);
+        }
+      });
+    } else if (autoExportVideo) {
       setPendingAutoExport(true);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleUseWorkspaceFileInEditor = (
@@ -973,17 +1035,25 @@ export default function App() {
       {/* Strict 3-Zone Top Bar Contract — Zero right-edge clipping */}
       <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0D0B0E]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 xl:gap-5 px-4 lg:px-6 py-3">
-          {/* Zone 1: Single-element brand wordmark */}
+          {/* Zone 1: Brand logo emblem + wordmark */}
           <button
             type="button"
             onClick={() => setStep('studio')}
-            className="flex flex-col items-start text-left whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer group"
           >
-            <span className="font-display text-base xl:text-lg font-bold tracking-[0.06em] text-white leading-none">
-              {builderConfig?.appName || 'HEYDERN v1'}
-            </span>
-            <span className="hidden xl:block text-[10px] font-medium tracking-wide text-[#E7C796] mt-0.5">
-              AI Video, Streaming &amp; Business Studio
+            <img
+              src="/src/assets/images/hidern_v1_logo_1797012834306.jpg"
+              alt="Logo HIDERN V1"
+              referrerPolicy="no-referrer"
+              className="h-9 w-9 rounded-lg object-cover border border-[#E7C796]/40 shadow-md shadow-[#E11D64]/20 group-hover:border-[#E11D64] transition-colors shrink-0"
+            />
+            <span className="flex flex-col items-start">
+              <span className="font-display text-base xl:text-lg font-bold tracking-[0.06em] text-white leading-none">
+                {builderConfig?.appName || 'HIDERN V1'}
+              </span>
+              <span className="hidden xl:block text-[10px] font-medium tracking-wide text-[#E7C796] mt-0.5">
+                AI Video, Streaming &amp; Business Studio
+              </span>
             </span>
           </button>
 
@@ -1342,7 +1412,7 @@ export default function App() {
             fallback={
               <div className="flex flex-col items-center justify-center py-24 gap-3 text-xs text-[#A896A0]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#E11D64]" />
-                <span>Chargement du module HEYDERN...</span>
+                <span>Chargement du module HIDERN V1...</span>
               </div>
             }
           >
@@ -1554,7 +1624,7 @@ export default function App() {
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-medium text-[#E7C796] mb-1.5">
-                  HEYDERN — AI Video, Streaming &amp; Business Studio · Génération &amp; Édition Vidéo Sans Limite (HD / 1080p / 4K · Usine en Lot)
+                  HIDERN V1 — AI Video, Streaming &amp; Business Studio · Génération &amp; Édition Vidéo Sans Limite (HD / 1080p / 4K · Usine en Lot)
                 </p>
                 <h1 className="font-display text-3xl sm:text-5xl font-semibold text-white tracking-tight text-balance">
                   Studio de création & montage illimité
@@ -1663,6 +1733,7 @@ export default function App() {
               onUpdateProject={(patch) => updateProject((p) => ({ ...p, ...patch }))}
               onOpenProEditor={() => setStep('pro-editor')}
               onOpenFullDirectorModal={() => setShowAiAutoDirector(true)}
+              onRenderedMp4Ready={setLatestRenderedMp4}
             />
 
             {/* Social Resolution & Safe Zones Bar (1-click platform sizing) */}
@@ -1686,20 +1757,14 @@ export default function App() {
                   }
                   onExportStateChange={setExportStatus}
                   onUpdateScript={(sc) => updateProject((p) => ({ ...p, script: sc }))}
+                  showSafeZones={showStudioSafeZones}
+                  onToggleSafeZones={() => setShowStudioSafeZones((v) => !v)}
+                  latestRenderedMp4={latestRenderedMp4}
+                  onSelectMp4={(mp4) => {
+                    setLatestRenderedMp4(mp4);
+                    updateProject((p) => ({ ...p, videoSrc: mp4.url }));
+                  }}
                 />
-                {showStudioSafeZones && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-6 top-16 bottom-24 rounded-xl border-2 border-dashed border-emerald-400/75 flex items-start justify-between p-2"
-                  >
-                    <span className="rounded bg-emerald-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
-                      SAFE ZONE ({project.format})
-                    </span>
-                    <span className="rounded bg-black/70 px-2 py-0.5 font-mono text-[10px] text-[#E7C796]">
-                      UI TikTok / Reels / Shorts protégée
-                    </span>
-                  </div>
-                )}
               </div>
 
               <aside className="lg:col-span-5 rounded-xl bg-[#140F12] border border-white/8 p-6">
@@ -1886,6 +1951,51 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="border-t border-white/8 pt-5">
+                      <label className="block text-xs font-semibold text-white mb-2.5">
+                        Voix-Off &amp; Musique FFmpeg (Synchronisé)
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <span className="block text-[10px] text-[#A896A0] mb-1">Moteur Voix-Off</span>
+                          <select
+                            value={project.includeAudio ? project.voiceEngine || 'elevenlabs' : 'none'}
+                            onChange={(e) => {
+                              const val = e.target.value as 'elevenlabs' | 'aistudio' | 'none';
+                              updateProject((p) =>
+                                val === 'none'
+                                  ? { ...p, includeAudio: false }
+                                  : { ...p, includeAudio: true, voiceEngine: val }
+                              );
+                            }}
+                            className="h-9 w-full rounded-lg border border-white/10 bg-[#1B1418] px-2.5 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                          >
+                            <option value="elevenlabs">ElevenLabs (+ Fallback)</option>
+                            <option value="aistudio">AI Studio TTS Gratuit</option>
+                            <option value="none">Sans voix-off</option>
+                          </select>
+                        </div>
+                        <div>
+                          <span className="block text-[10px] text-[#A896A0] mb-1">Ambiance Musique</span>
+                          <select
+                            value={project.musicMode || 'luxury'}
+                            onChange={(e) =>
+                              updateProject((p) => ({
+                                ...p,
+                                musicMode: e.target.value as 'none' | 'luxury' | 'energetic' | 'ambient',
+                              }))
+                            }
+                            className="h-9 w-full rounded-lg border border-white/10 bg-[#1B1418] px-2.5 text-xs text-white focus:border-[#E11D64] focus:outline-none"
+                          >
+                            <option value="luxury">Luxe Studio</option>
+                            <option value="energetic">Énergique Ads</option>
+                            <option value="ambient">Ambiance Douce</option>
+                            <option value="none">Aucune musique</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="border-t border-white/8 pt-5 space-y-3">
                       <button
                         type="button"
@@ -1904,12 +2014,29 @@ export default function App() {
                           <>
                             <Download className="h-4 w-4" />
                             <span>
-                              Exporter ({project.format} · {project.exportQuality || '1080p'} ·{' '}
+                              Exporter la vidéo ({project.format} · {(project.exportQuality || '1080p').toUpperCase()} ·{' '}
                               {getTotalDuration(project.pacing, project.customDurationSec).toFixed(1)}s)
                             </span>
                           </>
                         )}
                       </button>
+
+                      {latestRenderedMp4?.url && (
+                        <a
+                          href={latestRenderedMp4.url}
+                          download={latestRenderedMp4.filename}
+                          className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-4 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/25"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>
+                            Télécharger MP4 FFmpeg Vérifié ({latestRenderedMp4.filename}
+                            {latestRenderedMp4.sizeBytes
+                              ? ` · ${Math.round(latestRenderedMp4.sizeBytes / 1024)} Ko`
+                              : ''}
+                            )
+                          </span>
+                        </a>
+                      )}
 
                       {/* Unlimited Batch Video Factory */}
                       <div className="rounded-lg border border-[#E7C796]/30 bg-[#0D0B0E] p-3.5 space-y-2.5">
@@ -2496,13 +2623,21 @@ export default function App() {
 
       <footer className="border-t border-white/8 py-6 mt-8">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-4 lg:px-6 md:pr-56 text-xs text-[#8F7D86]">
-          <div className="flex flex-col">
-            <span className="font-display text-sm font-semibold tracking-wider text-white">
-              {builderConfig?.appName || 'HEYDERN'}
-            </span>
-            <span className="text-[11px] text-[#E7C796]">
-              AI Video, Streaming &amp; Business Studio
-            </span>
+          <div className="flex items-center gap-3">
+            <img
+              src="/src/assets/images/hidern_v1_logo_1797012834306.jpg"
+              alt="Logo HIDERN V1"
+              referrerPolicy="no-referrer"
+              className="h-8 w-8 rounded-lg object-cover border border-[#E7C796]/35 shrink-0"
+            />
+            <div className="flex flex-col">
+              <span className="font-display text-sm font-semibold tracking-wider text-white">
+                {builderConfig?.appName || 'HIDERN V1'}
+              </span>
+              <span className="text-[11px] text-[#E7C796]">
+                AI Video, Streaming &amp; Business Studio
+              </span>
+            </div>
           </div>
           <span className="leading-relaxed">
             {builderConfig?.tagline ||

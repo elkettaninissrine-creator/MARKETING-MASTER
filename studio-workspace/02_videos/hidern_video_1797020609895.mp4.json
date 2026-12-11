@@ -1,0 +1,53 @@
+{
+  "prompt": "Remix 4:5 promo",
+  "inputMode": "idea",
+  "stockQuery": "Remix promo",
+  "videoUrl": "/studio-workspace/02_videos/hidern_video_1797020609895.mp4",
+  "filename": "hidern_video_1797020609895.mp4",
+  "format": "4:5",
+  "exportQuality": "720p",
+  "durationSec": 3,
+  "engine": "Pexels HD Video + FFmpeg (4:5 720p)",
+  "sourceBranch": "pexels",
+  "verification": {
+    "exists": true,
+    "filePath": "/app/applet/studio-workspace/02_videos/hidern_video_1797020609895.mp4",
+    "sizeBytes": 639620,
+    "durationSec": 3,
+    "width": 720,
+    "height": 900,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "hasAudio": true
+  },
+  "voiceover": {
+    "requested": false,
+    "engineUsed": "none",
+    "detail": "Voix-off désactivée."
+  },
+  "music": {
+    "mode": "none",
+    "applied": false
+  },
+  "fallbackTrace": [
+    {
+      "branch": "comfyui",
+      "status": "fallback",
+      "detail": "ComfyUI hors ligne sur http://127.0.0.1:8188 → bascule vers Pexels / Médias Locaux.",
+      "latencyMs": 1
+    },
+    {
+      "branch": "pexels",
+      "status": "ok",
+      "detail": "Clip HD téléchargé & vérifié (6763 Ko, requête \"Remix promo\").",
+      "latencyMs": 1626
+    },
+    {
+      "branch": "ffmpeg_assembly",
+      "status": "ok",
+      "detail": "MP4 validé par ffprobe : 720x900, 3s, 625 Ko (h264/aac).",
+      "latencyMs": 2107
+    }
+  ],
+  "createdAt": "2026-12-11T20:23:32.001Z"
+}

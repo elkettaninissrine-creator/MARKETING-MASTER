@@ -1,0 +1,53 @@
+{
+  "prompt": "Collection Mode Premium HEYDERN",
+  "inputMode": "idea",
+  "stockQuery": "Collection Mode Premium HEYDERN",
+  "videoUrl": "/studio-workspace/06_exports/verify_editor_1797024657201.mp4",
+  "filename": "verify_editor_1797024657201.mp4",
+  "format": "9:16",
+  "exportQuality": "720p",
+  "durationSec": 5,
+  "engine": "Pexels HD Video + FFmpeg (9:16 720p)",
+  "sourceBranch": "pexels",
+  "verification": {
+    "exists": true,
+    "filePath": "/app/applet/studio-workspace/06_exports/verify_editor_1797024657201.mp4",
+    "sizeBytes": 329582,
+    "durationSec": 5,
+    "width": 720,
+    "height": 1280,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "hasAudio": true
+  },
+  "voiceover": {
+    "requested": false,
+    "engineUsed": "none",
+    "detail": "Voix-off désactivée."
+  },
+  "music": {
+    "mode": "luxury",
+    "applied": true
+  },
+  "fallbackTrace": [
+    {
+      "branch": "comfyui",
+      "status": "fallback",
+      "detail": "ComfyUI hors ligne sur http://127.0.0.1:8188 → bascule vers Pexels / Médias Locaux.",
+      "latencyMs": 1
+    },
+    {
+      "branch": "pexels",
+      "status": "ok",
+      "detail": "Clip HD téléchargé & vérifié (2911 Ko, requête \"Collection Mode Premium HEYDERN\").",
+      "latencyMs": 2039
+    },
+    {
+      "branch": "ffmpeg_assembly",
+      "status": "ok",
+      "detail": "MP4 validé par ffprobe : 720x1280, 5s, 322 Ko (h264/aac).",
+      "latencyMs": 1911
+    }
+  ],
+  "createdAt": "2026-12-11T21:30:59.112Z"
+}

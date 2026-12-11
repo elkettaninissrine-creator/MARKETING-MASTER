@@ -136,7 +136,7 @@ export function getRenderDimensions(
 }
 
 export function getSceneSegments(pacing: AdPacing, customDurationSec?: number): SceneSegment[] {
-  if (pacing === 'custom' && customDurationSec && customDurationSec >= 5) {
+  if (pacing === 'custom' && customDurationSec && customDurationSec >= 3) {
     const total = Number(customDurationSec);
     const s1 = Number((total * 0.28).toFixed(2));
     const s2 = Number((total * 0.56).toFixed(2));

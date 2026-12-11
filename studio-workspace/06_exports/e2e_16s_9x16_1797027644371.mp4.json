@@ -1,0 +1,73 @@
+{
+  "prompt": "Parfum de luxe ambré au coucher du soleil, flacon doré cinématique",
+  "inputMode": "idea",
+  "stockQuery": "Parfum luxe ambré coucher soleil",
+  "videoUrl": "/studio-workspace/06_exports/e2e_16s_9x16_1797027644371.mp4",
+  "filename": "e2e_16s_9x16_1797027644371.mp4",
+  "format": "9:16",
+  "exportQuality": "720p",
+  "durationSec": 16,
+  "engine": "Pexels HD (5 clips) + FFmpeg xfade (9:16 720p)",
+  "sourceBranch": "pexels",
+  "scenesAssembled": 5,
+  "transitionsApplied": 4,
+  "captions": {
+    "applied": true,
+    "count": 5,
+    "style": "tiktok-reels-safe-zone"
+  },
+  "verification": {
+    "exists": true,
+    "filePath": "/app/applet/studio-workspace/06_exports/e2e_16s_9x16_1797027644371.mp4",
+    "sizeBytes": 3852578,
+    "durationSec": 16,
+    "width": 720,
+    "height": 1280,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "hasAudio": true
+  },
+  "voiceover": {
+    "requested": true,
+    "engineUsed": "aistudio",
+    "audioUrl": "/studio-workspace/05_audio/voice_1797027644072.wav",
+    "detail": "Voix générée via Kore (gemini-3.8-flash-lite-tts). (10.04s synchronisée)"
+  },
+  "music": {
+    "mode": "luxury",
+    "applied": true
+  },
+  "fallbackTrace": [
+    {
+      "branch": "comfyui",
+      "status": "fallback",
+      "detail": "ComfyUI hors ligne sur http://127.0.0.1:8188 (< 1.5s) → bascule vers Médias Locaux / Pexels.",
+      "latencyMs": 9
+    },
+    {
+      "branch": "local",
+      "status": "fallback",
+      "detail": "Aucun média local exploitable dans E:\\MARKETING-MASTER\\modules\\video-ai-repos ou studio-workspace → bascule Pexels HD / FFmpeg.",
+      "latencyMs": 1
+    },
+    {
+      "branch": "pexels",
+      "status": "ok",
+      "detail": "5 clip(s) HD distincts téléchargés & vérifiés (38708 Ko, requête \"Parfum luxe ambré coucher soleil\").",
+      "latencyMs": 3407
+    },
+    {
+      "branch": "elevenlabs",
+      "status": "ok",
+      "detail": "Voix générée via Kore (gemini-3.8-flash-lite-tts). (10.04s synchronisée)",
+      "latencyMs": 2978
+    },
+    {
+      "branch": "ffmpeg_assembly",
+      "status": "ok",
+      "detail": "MP4 validé par ffprobe (5 scènes · 4 transitions xfade · 5 sous-titres safe-zone) : 720x1280, 16s, 3762 Ko (h264/aac).",
+      "latencyMs": 9100
+    }
+  ],
+  "createdAt": "2026-12-11T22:20:53.471Z"
+}
